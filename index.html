@@ -51,7 +51,7 @@ details summary{cursor:pointer;font-weight:700}details li{margin:6px 0;font-size
   <div class="grown hide" id="grown"><b>Grown-up check:</b> <span id="q"></span><br><br>
     <button data-p="good" id="pg"></button> <button data-p="close" id="pc"></button> <button data-p="try">✗ Try again</button></div>
 </div>
-<div class="card hide" id="done"><h2>Round done! ⭐</h2><div class="big" id="newSticker"></div><p id="sum"></p><button class="btn" id="again">Another round</button></div>
+<div class="card hide" id="done"><h2>Round done! ⭐</h2><div class="big" id="newSticker"></div><p id="sum"></p><p id="bucks" class="hide" style="font-size:28px;font-weight:800;color:var(--yellow)"></p><button class="btn" id="again">Another round</button></div>
 
 <div class="panel"><b>Progress</b> <small>(grown-up "good R" ratings, last 40 tries in each box)</small><div id="prog" style="overflow-x:auto"></div>
   <div class="row"><button class="chip" id="exp">Download CSV</button><button class="chip" id="reset">Clear history</button></div>
@@ -90,6 +90,10 @@ const SENT={
  Middle:[["The parrot ate a carrot.","🦜"],["A pirate shot an arrow.","🏴‍☠️"],["The turtle sat on a purple circle.","🐢"],["The hero ate a cherry.","🦸"],["The horse ate the corn.","🐴"],["I ate a berry on my birthday.","🎂"],["The shark saw a turtle.","🦈"]],
  End:[["The tiger sat in the car.","🐯"],["The bear sat on the chair.","🐻"],["The deer ran to the door.","🦌"],["A star is in the jar.","⭐"],["My flower is near the door.","🌸"],["The spider is on the chair.","🕷️"],["Four deer are by the door.","🦌"]]
 };
+/* Space Bucks: each finished round credits the kid's total in the family Space Bucks sheet
+   (same Sheet and Cloudflare proxy as the dashboard's chores page) and adds a Log row. */
+const BUCKS={kid:"Bowden",perGood:1,roundBonus:2,dailyMax:30,
+  proxy:"https://sheets-proxy.brandonhorn.workers.dev",sheet:"1Sj_yeVYQO_UVwXaXLLdZU0SxiW9Qd2EHCQH_vwhhQHU"};
 const an=w=>/^[aeiou]/i.test(w)?"an":"a";
 const CARRIERS=[w=>`I see ${an(w)} ${w}.`,w=>`I have ${an(w)} ${w}.`,w=>`Look at the ${w}.`,w=>`I like the ${w}.`];
 const MODES=["Words","Phrases","Sentences"],POS=["Beginning","Middle","End"];
@@ -144,6 +148,31 @@ function finish(){
   const g=rd.filter(x=>x==="good").length;$("#sum").textContent=`${g} of ${rd.length} sounded like a good R. Great work! You earned a sticker.`;
   const st=STICKERS[Math.floor(Math.random()*STICKERS.length)],book=JSON.parse(localStorage.getItem("rBook")||"[]");
   book.push(st);localStorage.setItem("rBook",JSON.stringify(book));$("#newSticker").textContent=st;renderBook();
+  creditBucks(g,rd.length);
+}
+const bucksURL=(range,qi)=>BUCKS.proxy+"?path="+encodeURIComponent(`/${BUCKS.sheet}/values/${range}`)+(qi?"&qi="+encodeURIComponent(qi):"");
+async function bucksFetch(range,qi,method,values){
+  const r=await fetch(bucksURL(range,qi),method?{method,headers:{"Content-Type":"application/json"},body:JSON.stringify({values})}:{});
+  if(!r.ok)throw new Error(r.status+" "+await r.text());return r.json();
+}
+async function creditBucks(good,total){
+  const el=$("#bucks"),today=new Date().toDateString();
+  let d;try{d=JSON.parse(localStorage.getItem("rBucksDay")||"{}")}catch(e){d={}}if(d.day!==today)d={day:today,total:0};
+  const earned=Math.min(good*BUCKS.perGood+BUCKS.roundBonus,Math.max(0,BUCKS.dailyMax-d.total));
+  el.classList.remove("hide");
+  if(!earned){el.textContent=`🚀 ${BUCKS.kid} hit today's Space Bucks max. Practice still counts!`;return}
+  el.textContent=`🚀 Sending ${earned} Space Bucks to ${BUCKS.kid}…`;
+  try{
+    const rows=(await bucksFetch("Kids")).values||[],h=rows[0]||[],ni=h.indexOf("Name"),bi=h.indexOf("Total Bucks");
+    const i=rows.findIndex((r,j)=>j>0&&String(r[ni]||"").trim().toLowerCase()===BUCKS.kid.toLowerCase());
+    if(i<1||bi<0)throw new Error(`${BUCKS.kid} not found in the Kids tab`);
+    let c="",n=bi+1;while(n>0){n--;c=String.fromCharCode(65+n%26)+c;n=Math.floor(n/26)}
+    await bucksFetch(`Kids!${c}${i+1}`,"valueInputOption=RAW","PUT",[[(parseInt(rows[i][bi])||0)+earned]]);
+    const ts=new Date().toLocaleString("en-US",{month:"short",day:"numeric",year:"numeric",hour:"numeric",minute:"2-digit",hour12:true});
+    await bucksFetch("Log!A1:append","valueInputOption=USER_ENTERED&insertDataOption=INSERT_ROWS","POST",[[ts,BUCKS.kid,"R Practice",`${mode} · ${pos} · ${good}/${total} good`,earned]]);
+    d.total+=earned;localStorage.setItem("rBucksDay",JSON.stringify(d));
+    el.textContent=`🚀 +${earned} Space Bucks for ${BUCKS.kid}!`;
+  }catch(e){console.error("Space Bucks sync failed:",e);el.textContent="⚠️ Couldn't reach the Space Bucks sheet, so nothing was credited this round."}
 }
 function renderBook(){const b=JSON.parse(localStorage.getItem("rBook")||"[]");$("#book").innerHTML=b.length?b.join(""):'<span class="note">Finish a round to get your first sticker.</span>'}
 const day=d=>{const x=new Date(d);return x.getFullYear()+"-"+(x.getMonth()+1)+"-"+x.getDate()};
