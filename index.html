@@ -18,9 +18,17 @@ button{font:inherit;color:#fff;cursor:pointer}h1{font-size:34px;margin:0 0 10px}
 .grown button{font-size:20px;min-height:48px;padding:0 18px;border-radius:12px;border:2px solid var(--line);background:#2e2360}
 table{width:100%;border-collapse:collapse;font-size:18px}th,td{padding:6px 8px;text-align:center;border-bottom:1px solid var(--line)}th:first-child,td:first-child{text-align:left}
 .panel{background:var(--ink);border:1px solid var(--line);border-radius:18px;padding:14px 18px;margin:14px 0}
-small,.note{opacity:.8;font-size:15px}audio{width:100%;margin-top:8px}.hide{display:none}
+small,.note{opacity:.8;font-size:15px}audio{width:100%;margin-top:8px}.hide{display:none!important}
+.today{display:flex;flex-wrap:wrap;gap:8px 18px;align-items:center;font-size:18px;margin:4px 0 8px}
+.bar{flex:1;min-width:160px;height:16px;border-radius:8px;background:#3d2f7a;overflow:hidden}.bar i{display:block;height:100%;width:0;background:var(--green);transition:width .4s}
+.mirror{margin:14px auto 0;max-width:640px}.mirror canvas{width:100%;height:190px;display:block;border-radius:14px;background:#140f2c}
+.mirror .msg{min-height:28px;font-size:19px;margin-top:6px}.meter{height:12px;border-radius:6px;background:#3d2f7a;overflow:hidden;margin-top:6px}.meter i{display:block;height:100%;width:0;background:var(--yellow)}
+.zone{color:#7CE3A1;font-weight:800}.stickers{font-size:34px;letter-spacing:4px;line-height:1.3;word-break:break-all}
+.set label{display:inline-flex;gap:8px;align-items:center;margin:6px 14px 6px 0;font-size:17px}.set select,.set input{font:inherit;font-size:17px}
+details summary{cursor:pointer;font-weight:700}details li{margin:6px 0;font-size:17px}
 </style></head><body>
 <h1>🎤 R Practice</h1>
+<div class="today"><span id="streak"></span><span id="stars"></span><span id="goalTxt"></span><div class="bar"><i id="goalBar"></i></div></div>
 <div class="row" id="pos"></div>
 <div class="row" id="modes"></div>
 
@@ -31,17 +39,43 @@ small,.note{opacity:.8;font-size:15px}audio{width:100%;margin-top:8px}.hide{disp
     <button class="btn alt" id="model">🔊 Hear it</button>
     <button class="btn" id="rec">🎤 Record</button>
   </div>
+  <div class="mirror" id="mirror">
+    <canvas id="mcv" width="640" height="190" aria-label="Sound mirror: live picture of your voice"></canvas>
+    <div class="meter"><i id="mfill"></i></div>
+    <div class="msg" id="mmsg">Press 🎤 Record or 🪞 Mirror and say "rrr". Slide the 3rd bump into the <span class="zone">green R zone</span>!</div>
+    <button class="chip" id="mirOnly">🪞 Mirror only (no recording)</button>
+  </div>
   <audio id="play" controls class="hide"></audio>
   <div class="rate hide" id="selfRate"><p>How did your R sound?</p>
     <button data-s="good" aria-label="Good R">😊</button> <button data-s="unsure" aria-label="Not sure">🤔</button></div>
   <div class="grown hide" id="grown"><b>Grown-up check:</b> <span id="q"></span><br><br>
     <button data-p="good" id="pg"></button> <button data-p="close" id="pc"></button> <button data-p="try">✗ Try again</button></div>
 </div>
-<div class="card hide" id="done"><h2>Round done! ⭐</h2><p id="sum"></p><p id="bucks" class="hide" style="font-size:28px;font-weight:800;color:var(--yellow)"></p><button class="btn" id="again">Another round</button></div>
+<div class="card hide" id="done"><h2>Round done! ⭐</h2><div class="big" id="newSticker"></div><p id="sum"></p><p id="bucks" class="hide" style="font-size:28px;font-weight:800;color:var(--yellow)"></p><button class="btn" id="again">Another round</button></div>
 
 <div class="panel"><b>Progress</b> <small>(grown-up "good R" ratings, last 40 tries in each box)</small><div id="prog" style="overflow-x:auto"></div>
   <div class="row"><button class="chip" id="exp">Download CSV</button><button class="chip" id="reset">Clear history</button></div>
   <p class="note">Recordings stay on this device and are never saved or uploaded. Progress is saved in this browser only.</p></div>
+
+<div class="panel"><b>Sticker book</b> <small>(one sticker for each finished round)</small><div class="stickers" id="book"></div></div>
+
+<div class="panel set"><b>Sound mirror settings</b> <small>(for grown-ups)</small><br>
+  <label>Show mirror <select id="mShow"><option value="always">Every word</option><option value="half">Every other word</option><option value="off">Off (ears only)</option></select></label>
+  <label>Speaker <select id="mPreset"><option value="2200">Child 5–9</option><option value="2100">Child 10–12</option><option value="2000">Teen/adult (female)</option><option value="1800">Teen/adult (male)</option><option value="custom">Custom</option></select></label>
+  <label>R zone line <input type="range" id="mTarget" min="1500" max="3000" step="50"> <span id="mTargetTxt"></span></label>
+  <label>Mic sensitivity <input type="range" id="mSens" min="1" max="10" step="1"></label>
+  <p class="note">The mirror draws the shape of the sound (an LPC spectrum, the same kind of picture the staRt app uses). A good R pulls the 3rd bump (F3) down toward the 2nd. Lower the line to make it harder, but not below about 1500. Long vowels like "errr" are easiest to start with. Turn the mirror down to "every other word" and then "off" as the R gets steady, so the ear takes over.</p>
+</div>
+
+<details class="panel"><summary>Tips for grown-ups: keeping practice fun and effective</summary><ul>
+  <li><b>Short and often beats long.</b> 5–10 minutes most days. The streak counter and daily goal bar at the top track this.</li>
+  <li><b>Lots of tries.</b> Aim for many quick tries per session (the daily goal is 50). Count tries, not minutes.</li>
+  <li><b>Start where it works.</b> Use the mirror and the easiest position first (often "er" at the end of words, like "bear"). Move to Phrases, then Sentences, only once Words are mostly good.</li>
+  <li><b>Fade the help.</b> The mirror and feedback after every try help a new sound appear. Once it is mostly right, switch the mirror to every other word, then off, and rate less often, so your child learns to hear it without the picture.</li>
+  <li><b>Mix it up.</b> "Mixed" position and shuffled words make practice feel harder but the skill sticks better than many of the same word in a row.</li>
+  <li><b>Praise the specific thing.</b> "Your tongue pulled back, I heard a strong R" helps more than "good job". The self-check (😊/🤔) before your rating builds their own ear.</li>
+  <li><b>Stop while it's still fun.</b> End on a success, collect the sticker, and show your therapist the CSV.</li>
+</ul></details>
 
 <script>
 /* Edit these lists with the speech therapist's target words. e = emoji picture. */
@@ -63,7 +97,8 @@ const BUCKS={kid:"Bowden",perGood:1,roundBonus:2,dailyMax:30,
 const an=w=>/^[aeiou]/i.test(w)?"an":"a";
 const CARRIERS=[w=>`I see ${an(w)} ${w}.`,w=>`I have ${an(w)} ${w}.`,w=>`Look at the ${w}.`,w=>`I like the ${w}.`];
 const MODES=["Words","Phrases","Sentences"],POS=["Beginning","Middle","End"];
-const ROUND=10,$=s=>document.querySelector(s);
+const ROUND=10,DAILY_GOAL=50,$=s=>document.querySelector(s);
+const STICKERS="🦖🐙🦄🐲🦊🐼🐸🐯🦁🐵🦉🐳🦋🐞🌵🍩🍕🧁🎈🎸🚂🛸🏆👑💎🌟🪐🌋🎃🧸".match(/\p{Extended_Pictographic}/gu);
 let pos=localStorage.getItem("rPos")||"Middle",mode=localStorage.getItem("rMode")||"Words",queue=[],cur=null,n=0,rd=[],stream=null,mr=null,chunks=[],self="";
 const store=()=>{try{return JSON.parse(localStorage.getItem("rLog")||"[]")}catch(e){return[]}};
 const shuffle=a=>a.map(x=>[Math.random(),x]).sort((p,q)=>p[0]-q[0]).map(x=>x[1]);
@@ -85,23 +120,34 @@ function next(){
   $("#pg").textContent=sn?"✓ All good R's":"✓ Good R";$("#pc").textContent=sn?"~ Some good":"~ Close";
   $("#play").classList.add("hide");$("#play").removeAttribute("src");$("#selfRate").classList.add("hide");$("#grown").classList.add("hide");self="";
   $("#rec").textContent="🎤 Record";$("#rec").classList.remove("rec");
+  mirrorVisible();
 }
 function say(){speechSynthesis.cancel();const u=new SpeechSynthesisUtterance(target());u.lang="en-US";u.rate=.8;speechSynthesis.speak(u)}
+async function getMic(){
+  /* Echo cancelling and noise suppression bend the sound's shape, so they are turned off for an honest mirror. */
+  try{stream=stream||await navigator.mediaDevices.getUserMedia({audio:{echoCancellation:false,noiseSuppression:false,autoGainControl:false}})}
+  catch(e){alert("The microphone is blocked. Allow it in the address bar and try again.");return false}
+  startMirror();return true;
+}
 async function toggleRec(){
   if(mr&&mr.state==="recording"){mr.stop();return}
-  try{stream=stream||await navigator.mediaDevices.getUserMedia({audio:true})}catch(e){alert("The microphone is blocked. Allow it in the address bar and try again.");return}
+  if(!await getMic())return;
+  M.f3s=[];M.recording=true;
   chunks=[];mr=new MediaRecorder(stream);mr.ondataavailable=e=>chunks.push(e.data);
-  mr.onstop=()=>{clearTimeout(mr.t);const a=$("#play");a.src=URL.createObjectURL(new Blob(chunks,{type:mr.mimeType}));a.classList.remove("hide");a.play();
+  mr.onstop=()=>{clearTimeout(mr.t);M.recording=false;const a=$("#play");a.src=URL.createObjectURL(new Blob(chunks,{type:mr.mimeType}));a.classList.remove("hide");a.play();
     $("#rec").textContent="🎤 Try again";$("#rec").classList.remove("rec");$("#selfRate").classList.remove("hide");$("#grown").classList.remove("hide")};
   mr.start();$("#rec").textContent="⏹ Stop";$("#rec").classList.add("rec");mr.t=setTimeout(()=>mr.state==="recording"&&mr.stop(),6000);
 }
 function rate(p){
-  const log=store();log.push({t:new Date().toISOString(),word:cur.word,pos:cur.pos,mode:mode,text:cur.text,self:self||"",parent:p});
-  localStorage.setItem("rLog",JSON.stringify(log));rd.push(p);n++;renderProg();next();
+  const f3=median(M.f3s);M.f3s=[];
+  const log=store();log.push({t:new Date().toISOString(),word:cur.word,pos:cur.pos,mode:mode,text:cur.text,self:self||"",parent:p,f3:f3?Math.round(f3):""});
+  localStorage.setItem("rLog",JSON.stringify(log));rd.push(p);n++;renderProg();renderToday();next();
 }
 function finish(){
   $("#card").classList.add("hide");$("#done").classList.remove("hide");
-  const g=rd.filter(x=>x==="good").length;$("#sum").textContent=`${g} of ${rd.length} sounded like a good R. Great work!`;
+  const g=rd.filter(x=>x==="good").length;$("#sum").textContent=`${g} of ${rd.length} sounded like a good R. Great work! You earned a sticker.`;
+  const st=STICKERS[Math.floor(Math.random()*STICKERS.length)],book=JSON.parse(localStorage.getItem("rBook")||"[]");
+  book.push(st);localStorage.setItem("rBook",JSON.stringify(book));$("#newSticker").textContent=st;renderBook();
   creditBucks(g,rd.length);
 }
 const bucksURL=(range,qi)=>BUCKS.proxy+"?path="+encodeURIComponent(`/${BUCKS.sheet}/values/${range}`)+(qi?"&qi="+encodeURIComponent(qi):"");
@@ -110,8 +156,8 @@ async function bucksFetch(range,qi,method,values){
   if(!r.ok)throw new Error(r.status+" "+await r.text());return r.json();
 }
 async function creditBucks(good,total){
-  const el=$("#bucks"),day=new Date().toDateString();
-  let d;try{d=JSON.parse(localStorage.getItem("rBucksDay")||"{}")}catch(e){d={}}if(d.day!==day)d={day,total:0};
+  const el=$("#bucks"),today=new Date().toDateString();
+  let d;try{d=JSON.parse(localStorage.getItem("rBucksDay")||"{}")}catch(e){d={}}if(d.day!==today)d={day:today,total:0};
   const earned=Math.min(good*BUCKS.perGood+BUCKS.roundBonus,Math.max(0,BUCKS.dailyMax-d.total));
   el.classList.remove("hide");
   if(!earned){el.textContent=`🚀 ${BUCKS.kid} hit today's Space Bucks max. Practice still counts!`;return}
@@ -128,6 +174,18 @@ async function creditBucks(good,total){
     el.textContent=`🚀 +${earned} Space Bucks for ${BUCKS.kid}!`;
   }catch(e){console.error("Space Bucks sync failed:",e);el.textContent="⚠️ Couldn't reach the Space Bucks sheet, so nothing was credited this round."}
 }
+function renderBook(){const b=JSON.parse(localStorage.getItem("rBook")||"[]");$("#book").innerHTML=b.length?b.join(""):'<span class="note">Finish a round to get your first sticker.</span>'}
+const day=d=>{const x=new Date(d);return x.getFullYear()+"-"+(x.getMonth()+1)+"-"+x.getDate()};
+function renderToday(){
+  const log=store(),today=day(Date.now()),days=new Set(log.map(x=>day(x.t)));
+  const nToday=log.filter(x=>day(x.t)===today).length,stars=log.filter(x=>x.parent==="good").length;
+  let streak=0,d=new Date();if(!days.has(day(d)))d.setDate(d.getDate()-1);
+  while(days.has(day(d))){streak++;d.setDate(d.getDate()-1)}
+  $("#streak").textContent=`🔥 ${streak}-day streak`;$("#stars").textContent=`⭐ ${stars} star${stars===1?"":"s"}`;
+  $("#goalTxt").textContent=nToday>=DAILY_GOAL?`🏆 Goal done! ${nToday} tries today`:`Today: ${nToday} / ${DAILY_GOAL} tries`;
+  $("#goalBar").style.width=Math.min(100,nToday/DAILY_GOAL*100)+"%";
+}
+const median=a=>{if(!a.length)return 0;const b=[...a].sort((x,y)=>x-y);return b[b.length>>1]};
 const modeOf=x=>x.mode||(x.sentence?"Phrases":"Words");
 function renderProg(){
   const log=store(),el=$("#prog");if(!log.length){el.innerHTML='<p class="note">No tries yet.</p>';return}
@@ -136,7 +194,7 @@ function renderProg(){
   el.innerHTML="<table><tr><th></th>"+MODES.map(m=>`<th>${m}</th>`).join("")+"</tr>"+POS.map(p=>`<tr><td>${p}</td>`+MODES.map(m=>`<td>${cell(p,m)}</td>`).join("")+"</tr>").join("")+"</table>";
 }
 function exportCsv(){
-  const rows=[["time","word_or_sentence","position","mode","self","parent"],...store().map(x=>[x.t,'"'+(x.text||x.word)+'"',x.pos,modeOf(x),x.self,x.parent])];
+  const rows=[["time","word_or_sentence","position","mode","self","parent","f3_hz"],...store().map(x=>[x.t,'"'+(x.text||x.word)+'"',x.pos,modeOf(x),x.self,x.parent,x.f3||""])];
   const a=document.createElement("a");a.href=URL.createObjectURL(new Blob([rows.map(r=>r.join(",")).join("\n")],{type:"text/csv"}));a.download="r-practice-log.csv";a.click();
 }
 document.addEventListener("click",e=>{
@@ -146,8 +204,115 @@ document.addEventListener("click",e=>{
   else if(d.s){self=d.s;document.querySelectorAll("#selfRate button").forEach(x=>x.style.borderColor=x===b?"#FFD500":"")}
   else if(d.p)rate(d.p);
   else if(b.id==="model")say();else if(b.id==="rec")toggleRec();else if(b.id==="again")startRound();
-  else if(b.id==="exp")exportCsv();
+  else if(b.id==="exp")exportCsv();else if(b.id==="mirOnly")toggleMirrorOnly();
   else if(b.id==="reset"&&confirm("Clear all saved progress on this device?")){localStorage.removeItem("rLog");renderProg()}
 });
-renderPos();renderProg();startRound();
+/* ---------- Sound mirror: a live LPC spectrum of the voice, with an "R zone" for the 3rd formant (F3) ---------- */
+const FMAX=4500,BINS=300,ORDER=12;
+const M={show:localStorage.getItem("rMShow")||"always",target:+localStorage.getItem("rTarget")||2200,preset:localStorage.getItem("rPreset")||"2200",
+  sens:+(localStorage.getItem("rSens")||5),fm:[],hist:[],ctx:null,an:null,buf:null,spec:null,f3:0,voiced:false,run:false,recording:false,f3s:[],hold:0,cheer:0};
+function lpcSpectrum(x,sr){
+  const d=Math.max(1,Math.round(sr/11025)),fs=sr/d,N=Math.floor(x.length/d),w=new Float64Array(N);
+  let prev=0;
+  for(let i=0;i<N;i++){let v=0;for(let k=0;k<d;k++)v+=x[i*d+k];v/=d;     // average down to ~11 kHz
+    w[i]=(v-0.97*prev)*(0.54-0.46*Math.cos(2*Math.PI*i/(N-1)));prev=v}  // pre-emphasis + Hamming window
+  const r=new Float64Array(ORDER+1);
+  for(let k=0;k<=ORDER;k++)for(let i=k;i<N;i++)r[k]+=w[i]*w[i-k];
+  if(r[0]<=1e-12)return null;r[0]*=1.0001;
+  const a=new Float64Array(ORDER+1);a[0]=1;let e=r[0];                  // Levinson-Durbin
+  for(let i=1;i<=ORDER;i++){let acc=r[i];for(let j=1;j<i;j++)acc+=a[j]*r[i-j];
+    const k=-acc/e,t=a.slice();for(let j=1;j<i;j++)a[j]=t[j]+k*t[i-j];a[i]=k;e*=1-k*k;if(e<=0)return null}
+  const out=new Float32Array(BINS);out.formants=formants(a,fs);
+  for(let b=0;b<BINS;b++){const om=2*Math.PI*(b/(BINS-1)*FMAX)/fs;let re=0,im=0;
+    for(let k=0;k<=ORDER;k++){re+=a[k]*Math.cos(k*om);im-=a[k]*Math.sin(k*om)}
+    out[b]=-10*Math.log10(re*re+im*im)}
+  return out;
+}
+/* Formants = angles of the LPC poles (roots of A(z)), found with Durand-Kerner. Close formants (F2 and F3 in a good R)
+   can melt into one bump on the curve, but they stay separate poles, so this still finds F3. */
+function formants(a,fs){
+  const n=a.length-1,re=new Float64Array(n),im=new Float64Array(n);
+  for(let i=0;i<n;i++){re[i]=0.9*Math.cos(2*Math.PI*i/n+0.4);im[i]=0.9*Math.sin(2*Math.PI*i/n+0.4)}
+  for(let it=0;it<60;it++){let moved=0;
+    for(let i=0;i<n;i++){
+      let pr=1,pi=0;for(let k=1;k<=n;k++){const t=pr*re[i]-pi*im[i]+a[k];pi=pr*im[i]+pi*re[i];pr=t} // z^n + a1 z^(n-1) + ... (Horner)
+      let dr=1,di=0;for(let j=0;j<n;j++)if(j!==i){const xr=re[i]-re[j],xi=im[i]-im[j],t=dr*xr-di*xi;di=dr*xi+di*xr;dr=t}
+      const den=dr*dr+di*di||1e-30,qr=(pr*dr+pi*di)/den,qi=(pi*dr-pr*di)/den;
+      re[i]-=qr;im[i]-=qi;moved+=Math.abs(qr)+Math.abs(qi)}
+    if(moved<1e-10)break}
+  const f=[];
+  for(let i=0;i<n;i++){if(im[i]<=0)continue;const mag=Math.hypot(re[i],im[i]),fr=Math.atan2(im[i],re[i])*fs/2/Math.PI,bw=-Math.log(mag)*fs/Math.PI;
+    if(fr>150&&fr<FMAX&&bw<450)f.push(fr)}
+  return f.sort((x,y)=>x-y);
+}
+async function startMirror(){
+  if(!M.ctx){const AC=window.AudioContext||window.webkitAudioContext;M.ctx=new AC();
+    M.an=M.ctx.createAnalyser();M.an.fftSize=2048;M.ctx.createMediaStreamSource(stream).connect(M.an);M.buf=new Float32Array(M.an.fftSize)}
+  if(M.ctx.state==="suspended")await M.ctx.resume();
+  if(!M.run){M.run=true;requestAnimationFrame(mirrorFrame)}
+}
+async function toggleMirrorOnly(){
+  if(M.run&&!M.recording){M.run=false;$("#mirOnly").textContent="🪞 Mirror only (no recording)";drawMirror();return}
+  if(!await getMic())return;$("#mirOnly").textContent="⏸ Pause mirror";
+}
+const mirrorOn=()=>M.show==="always"||(M.show==="half"&&n%2===0);
+function mirrorVisible(){
+  const on=mirrorOn();$("#mcv").classList.toggle("hide",!on);$("#mirOnly").classList.toggle("hide",!on);$(".mirror .meter").classList.toggle("hide",!on);
+  $("#mmsg").innerHTML=on?$("#mmsg").innerHTML:(M.show==="off"?"":"👂 Ears only this time. Listen to your own R!");
+  if(on&&!M.run)$("#mmsg").innerHTML='Press 🎤 Record or 🪞 Mirror and say "rrr". Slide the 3rd bump into the <span class="zone">green R zone</span>!';
+  drawMirror();
+}
+function mirrorFrame(){
+  if(!M.run)return;
+  M.an.getFloatTimeDomainData(M.buf);
+  let rms=0;for(const v of M.buf)rms+=v*v;rms=Math.sqrt(rms/M.buf.length);
+  M.voiced=rms>0.06*Math.pow(0.68,M.sens);
+  if(M.voiced){const sp=lpcSpectrum(M.buf,M.ctx.sampleRate);
+    if(sp){if(!M.spec)M.spec=sp;else for(let b=0;b<BINS;b++)M.spec[b]=0.6*M.spec[b]+0.4*sp[b];
+      M.fm=sp.formants;M.hist.push(sp.formants.length>=3?sp.formants[2]:0);if(M.hist.length>7)M.hist.shift();
+      const h=M.hist.filter(Boolean);M.f3=h.length>=4?median(h):0;            // median of recent frames keeps the dot steady
+      if(M.f3&&M.recording)M.f3s.push(M.f3)}}
+  const inZone=M.voiced&&M.f3&&M.f3<=M.target;
+  M.hold=inZone?Math.min(60,M.hold+1):Math.max(0,M.hold-2);
+  if(M.hold>=60&&!M.cheer){M.cheer=90}
+  if(M.cheer)M.cheer--;
+  if(mirrorOn()){
+    drawMirror();$("#mfill").style.width=(M.hold/60*100)+"%";
+    $("#mmsg").innerHTML=M.cheer?"🌟 Super R! You held it in the zone! 🌟":!M.voiced?"Say \"rrr\" and watch the bumps…":
+      inZone?'<span class="zone">In the R zone! Hold it… 💪</span>':M.f3?"Pull the 3rd bump left, into the green zone ⬅️":"Keep going…";
+  }
+  requestAnimationFrame(mirrorFrame);
+}
+function drawMirror(){
+  const c=$("#mcv"),g=c.getContext("2d"),W=c.width,H=c.height,X=f=>f/FMAX*W,tx=X(M.target);
+  g.clearRect(0,0,W,H);
+  g.fillStyle="rgba(31,157,85,.28)";g.fillRect(0,0,tx,H);
+  g.strokeStyle="#FFD500";g.lineWidth=3;g.setLineDash([8,6]);g.beginPath();g.moveTo(tx,0);g.lineTo(tx,H);g.stroke();g.setLineDash([]);
+  g.fillStyle="rgba(255,255,255,.45)";g.font="13px sans-serif";
+  for(let f=1000;f<FMAX;f+=1000)g.fillText(f/1000+"k Hz",X(f)+3,H-5);
+  g.fillStyle="#7CE3A1";g.font="bold 16px sans-serif";g.fillText("R zone",8,20);
+  if(!M.spec)return;
+  let lo=Infinity,hi=-Infinity;for(const v of M.spec){if(v<lo)lo=v;if(v>hi)hi=v}
+  const Y=v=>H-18-(v-lo)/(hi-lo||1)*(H-40);
+  const inZone=M.voiced&&M.f3&&M.f3<=M.target;
+  g.globalAlpha=M.voiced?1:.35;
+  g.beginPath();g.moveTo(0,H);for(let b=0;b<BINS;b++)g.lineTo(b/(BINS-1)*W,Y(M.spec[b]));g.lineTo(W,H);g.closePath();
+  g.fillStyle=inZone?"rgba(124,227,161,.45)":"rgba(10,108,194,.5)";g.fill();
+  g.strokeStyle=inZone?"#7CE3A1":"#5fb3ff";g.lineWidth=3;g.stroke();
+  const fm=M.fm.slice(0,3);if(M.f3&&fm.length===3)fm[2]=M.f3;
+  fm.forEach((f,i)=>{const b=Math.round(f/FMAX*(BINS-1)),x=X(f),y=Y(M.spec[b]);
+    g.fillStyle=i===2?(inZone?"#7CE3A1":"#FFD500"):"#fff";g.beginPath();g.arc(x,y,i===2?10:5,0,7);g.fill();
+    if(i===2){g.fillStyle="#111";g.font="bold 13px sans-serif";g.fillText("3",x-4,y+5)}});
+  g.globalAlpha=1;
+}
+function initMirrorSettings(){
+  $("#mShow").value=M.show;$("#mPreset").value=M.preset;$("#mTarget").value=M.target;$("#mSens").value=M.sens;$("#mTargetTxt").textContent=M.target+" Hz";
+  $("#mShow").onchange=e=>{M.show=e.target.value;localStorage.setItem("rMShow",M.show);mirrorVisible()};
+  $("#mPreset").onchange=e=>{M.preset=e.target.value;localStorage.setItem("rPreset",M.preset);if(M.preset!=="custom")setTarget(+M.preset)};
+  $("#mTarget").oninput=e=>{setTarget(+e.target.value);M.preset="custom";$("#mPreset").value="custom";localStorage.setItem("rPreset","custom")};
+  $("#mSens").oninput=e=>{M.sens=+e.target.value;localStorage.setItem("rSens",M.sens)};
+}
+function setTarget(v){M.target=v;localStorage.setItem("rTarget",v);$("#mTarget").value=v;$("#mTargetTxt").textContent=v+" Hz";drawMirror()}
+
+initMirrorSettings();renderPos();renderProg();renderToday();renderBook();startRound();
 </script></body></html>

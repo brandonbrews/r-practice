@@ -9,3 +9,13 @@ Three levels: **Words**, **Phrases** (rotating carrier phrases like "I see a ___
 Edit the `WORDS` and `SENT` lists at the top of the script in `index.html` to match the speech therapist's target words.
 
 Host with GitHub Pages: Settings > Pages > Deploy from branch > main / root.
+
+## Sound mirror
+
+A live picture of the voice, like the [staRt](https://bitslabstart.com/) app. It draws the shape of the sound (an LPC spectrum) and marks the first three formants. A good R pulls the 3rd bump (F3) down toward the 2nd; when it crosses the dashed line into the green **R zone** the curve turns green, and holding it fills the meter. Each try logs the median F3 during the recording (`f3_hz` in the CSV), so you can watch it drop over weeks.
+
+Grown-up settings: speaker preset for the R zone line (child 5–9 is 2200 Hz), a slider to make it harder, mic sensitivity, and "show mirror" (every word, every other word, off) so the visual help can fade as the R gets steady. Works in Chrome, Edge and Safari; use a quiet room.
+
+## Keeping it fun
+
+Daily goal bar (50 tries), day streak, a star for every "good R" rating, and a sticker book with a new sticker for every finished round. A "Tips for grown-ups" section on the page sums up the practice principles.
