@@ -21,7 +21,12 @@ table{width:100%;border-collapse:collapse;font-size:18px}th,td{padding:6px 8px;t
 small,.note{opacity:.8;font-size:15px}audio{width:100%;margin-top:8px}.hide{display:none!important}
 .today{display:flex;flex-wrap:wrap;gap:8px 18px;align-items:center;font-size:18px;margin:4px 0 8px}
 .bar{flex:1;min-width:160px;height:16px;border-radius:8px;background:#3d2f7a;overflow:hidden}.bar i{display:block;height:100%;width:0;background:var(--green);transition:width .4s}
-.mirror{margin:14px auto 0;max-width:640px}.mirror canvas{width:100%;height:190px;display:block;border-radius:14px;background:#140f2c}
+.mirror{margin:14px auto 0;max-width:700px}.mwrap{display:flex;gap:10px;align-items:stretch}.mwrap canvas{flex:1;min-width:0}
+.light{width:58px;flex:none;background:#0d0a1f;border-radius:14px;display:flex;flex-direction:column;justify-content:space-around;align-items:center;padding:6px 0}
+.light i{width:40px;height:40px;border-radius:50%;opacity:.18;transition:opacity .15s,box-shadow .15s}
+.light .r{background:#ff3b3b}.light .y{background:#FFD500}.light .g{background:#2ee66f}.light i.on{opacity:1;box-shadow:0 0 18px currentColor}
+@media(max-width:520px){.light{width:44px}.light i{width:30px;height:30px}}
+.light .r.on{color:#ff3b3b}.light .y.on{color:#FFD500}.light .g.on{color:#2ee66f}.mirror canvas{width:100%;height:190px;display:block;border-radius:14px;background:#140f2c}
 .mirror .msg{min-height:28px;font-size:19px;margin-top:6px}.meter{height:12px;border-radius:6px;background:#3d2f7a;overflow:hidden;margin-top:6px}.meter i{display:block;height:100%;width:0;background:var(--yellow)}
 .zone{color:#7CE3A1;font-weight:800}.stickers{font-size:34px;letter-spacing:4px;line-height:1.3;word-break:break-all}
 .set label{display:inline-flex;gap:8px;align-items:center;margin:6px 14px 6px 0;font-size:17px}.set select,.set input{font:inherit;font-size:17px}
@@ -40,9 +45,10 @@ details summary{cursor:pointer;font-weight:700}details li{margin:6px 0;font-size
     <button class="btn" id="rec">🎤 Record</button>
   </div>
   <div class="mirror" id="mirror">
-    <canvas id="mcv" width="640" height="190" aria-label="Sound mirror: live picture of your voice"></canvas>
+    <div class="mwrap"><canvas id="mcv" width="640" height="190" aria-label="Sound mirror: live picture of your voice"></canvas>
+      <div class="light" id="light" role="img" aria-label="R stoplight"><i class="r"></i><i class="y"></i><i class="g"></i></div></div>
     <div class="meter"><i id="mfill"></i></div>
-    <div class="msg" id="mmsg">Press 🎤 Record or 🪞 Mirror and say "rrr". Slide the 3rd bump into the <span class="zone">green R zone</span>!</div>
+    <div class="msg" id="mmsg">Press 🎤 Record or 🪞 Mirror and say "rrr". Match the dashed target bumps and turn the light <span class="zone">green</span>!</div>
     <button class="chip" id="mirOnly">🪞 Mirror only (no recording)</button>
   </div>
   <audio id="play" controls class="hide"></audio>
@@ -64,7 +70,7 @@ details summary{cursor:pointer;font-weight:700}details li{margin:6px 0;font-size
   <label>Speaker <select id="mPreset"><option value="2200">Child 5–9</option><option value="2100">Child 10–12</option><option value="2000">Teen/adult (female)</option><option value="1800">Teen/adult (male)</option><option value="custom">Custom</option></select></label>
   <label>R zone line <input type="range" id="mTarget" min="1500" max="3000" step="50"> <span id="mTargetTxt"></span></label>
   <label>Mic sensitivity <input type="range" id="mSens" min="1" max="10" step="1"></label>
-  <p class="note">The mirror draws the shape of the sound (an LPC spectrum, the same kind of picture the staRt app uses). A good R pulls the 3rd bump (F3) down toward the 2nd. Lower the line to make it harder, but not below about 1500. Long vowels like "errr" are easiest to start with. Turn the mirror down to "every other word" and then "off" as the R gets steady, so the ear takes over.</p>
+  <p class="note">The dashed curve shows where the bumps of a good R should sit for this speaker. The stoplight is green when the 3rd bump is left of the line, yellow when it is within 400 Hz of it, and red when it is further right. The mirror draws the shape of the sound (an LPC spectrum, the same kind of picture the staRt app uses). A good R pulls the 3rd bump (F3) down toward the 2nd. Lower the line to make it harder, but not below about 1500. Long vowels like "errr" are easiest to start with. Turn the mirror down to "every other word" and then "off" as the R gets steady, so the ear takes over.</p>
 </div>
 
 <details class="panel"><summary>Tips for grown-ups: keeping practice fun and effective</summary><ul>
@@ -140,7 +146,7 @@ async function toggleRec(){
 }
 function rate(p){
   const f3=median(M.f3s);M.f3s=[];
-  const log=store();log.push({t:new Date().toISOString(),word:cur.word,pos:cur.pos,mode:mode,text:cur.text,self:self||"",parent:p,f3:f3?Math.round(f3):""});
+  const log=store();log.push({t:new Date().toISOString(),word:cur.word,pos:cur.pos,mode:mode,text:cur.text,self:self||"",parent:p,f3:f3?Math.round(f3):"",light:lightOf(f3)});
   localStorage.setItem("rLog",JSON.stringify(log));rd.push(p);n++;renderProg();renderToday();next();
 }
 function finish(){
@@ -194,7 +200,7 @@ function renderProg(){
   el.innerHTML="<table><tr><th></th>"+MODES.map(m=>`<th>${m}</th>`).join("")+"</tr>"+POS.map(p=>`<tr><td>${p}</td>`+MODES.map(m=>`<td>${cell(p,m)}</td>`).join("")+"</tr>").join("")+"</table>";
 }
 function exportCsv(){
-  const rows=[["time","word_or_sentence","position","mode","self","parent","f3_hz"],...store().map(x=>[x.t,'"'+(x.text||x.word)+'"',x.pos,modeOf(x),x.self,x.parent,x.f3||""])];
+  const rows=[["time","word_or_sentence","position","mode","self","parent","f3_hz","light"],...store().map(x=>[x.t,'"'+(x.text||x.word)+'"',x.pos,modeOf(x),x.self,x.parent,x.f3||"",{g:"green",y:"yellow",r:"red"}[x.light]||""])];
   const a=document.createElement("a");a.href=URL.createObjectURL(new Blob([rows.map(r=>r.join(",")).join("\n")],{type:"text/csv"}));a.download="r-practice-log.csv";a.click();
 }
 document.addEventListener("click",e=>{
@@ -255,11 +261,27 @@ async function toggleMirrorOnly(){
   if(M.run&&!M.recording){M.run=false;$("#mirOnly").textContent="🪞 Mirror only (no recording)";drawMirror();return}
   if(!await getMic())return;$("#mirOnly").textContent="⏸ Pause mirror";
 }
+/* Stoplight: green = 3rd bump inside the R zone, yellow = within YELLOW_HZ above the line (almost), red = further right. */
+const YELLOW_HZ=400;
+const lightOf=f3=>!f3?"":f3<=M.target?"g":f3<=M.target+YELLOW_HZ?"y":"r";
+function setLight(c){document.querySelectorAll("#light i").forEach(i=>i.classList.toggle("on",i.classList.contains(c)));
+  $("#light").setAttribute("aria-label","R stoplight: "+({g:"green",y:"yellow",r:"red"}[c]||"off"))}
+/* Target curve: what a good R looks like for this speaker. Formants are placed relative to the R zone line T
+   (for T=2200: F1≈600, F2≈1540, F3≈1980 Hz, close to published child values for a good R). */
+function targetCurve(){
+  const T=M.target,fs=11025,F=[[0.27*T,110],[0.7*T,130],[0.9*T,170]],out=new Float32Array(BINS);
+  for(let b=0;b<BINS;b++){const om=2*Math.PI*(b/(BINS-1)*FMAX)/fs;let db=-6*Math.log2(1+b/(BINS-1)*FMAX/300);
+    for(const [f,bw] of F){const r=Math.exp(-Math.PI*bw/fs),th=2*Math.PI*f/fs;
+      const re=1-2*r*Math.cos(th)*Math.cos(om)+r*r*Math.cos(2*om),im=2*r*Math.cos(th)*Math.sin(om)-r*r*Math.sin(2*om);
+      db-=10*Math.log10(re*re+im*im)}
+    out[b]=db}
+  out.formants=F.map(x=>x[0]);return out;
+}
 const mirrorOn=()=>M.show==="always"||(M.show==="half"&&n%2===0);
 function mirrorVisible(){
-  const on=mirrorOn();$("#mcv").classList.toggle("hide",!on);$("#mirOnly").classList.toggle("hide",!on);$(".mirror .meter").classList.toggle("hide",!on);
+  const on=mirrorOn();$(".mwrap").classList.toggle("hide",!on);setLight("");$("#mirOnly").classList.toggle("hide",!on);$(".mirror .meter").classList.toggle("hide",!on);
   $("#mmsg").innerHTML=on?$("#mmsg").innerHTML:(M.show==="off"?"":"👂 Ears only this time. Listen to your own R!");
-  if(on&&!M.run)$("#mmsg").innerHTML='Press 🎤 Record or 🪞 Mirror and say "rrr". Slide the 3rd bump into the <span class="zone">green R zone</span>!';
+  if(on&&!M.run)$("#mmsg").innerHTML='Press 🎤 Record or 🪞 Mirror and say "rrr". Match the dashed target bumps and turn the light <span class="zone">green</span>!';
   drawMirror();
 }
 function mirrorFrame(){
@@ -272,36 +294,49 @@ function mirrorFrame(){
       M.fm=sp.formants;M.hist.push(sp.formants.length>=3?sp.formants[2]:0);if(M.hist.length>7)M.hist.shift();
       const h=M.hist.filter(Boolean);M.f3=h.length>=4?median(h):0;            // median of recent frames keeps the dot steady
       if(M.f3&&M.recording)M.f3s.push(M.f3)}}
-  const inZone=M.voiced&&M.f3&&M.f3<=M.target;
+  const lt=M.voiced?lightOf(M.f3):"",inZone=lt==="g";
   M.hold=inZone?Math.min(60,M.hold+1):Math.max(0,M.hold-2);
   if(M.hold>=60&&!M.cheer){M.cheer=90}
   if(M.cheer)M.cheer--;
   if(mirrorOn()){
-    drawMirror();$("#mfill").style.width=(M.hold/60*100)+"%";
-    $("#mmsg").innerHTML=M.cheer?"🌟 Super R! You held it in the zone! 🌟":!M.voiced?"Say \"rrr\" and watch the bumps…":
-      inZone?'<span class="zone">In the R zone! Hold it… 💪</span>':M.f3?"Pull the 3rd bump left, into the green zone ⬅️":"Keep going…";
+    drawMirror();setLight(lt);$("#mfill").style.width=(M.hold/60*100)+"%";
+    $("#mmsg").innerHTML=M.cheer?"🌟 Super R! You held it in the zone! 🌟":!M.voiced?"Say \"rrr\" and match the dashed bumps…":
+      lt==="g"?'<span class="zone">Green light! Great R! Hold it… 💪</span>':lt==="y"?"🟡 Almost! Pull the 3rd bump a little more left ⬅️":
+      lt==="r"?"🔴 Pull the 3rd bump left, toward its dashed target ⬅️":"Keep going…";
   }
   requestAnimationFrame(mirrorFrame);
 }
 function drawMirror(){
-  const c=$("#mcv"),g=c.getContext("2d"),W=c.width,H=c.height,X=f=>f/FMAX*W,tx=X(M.target);
+  const c=$("#mcv"),g=c.getContext("2d"),dpr=window.devicePixelRatio||1,W=c.clientWidth||640,H=c.clientHeight||190;
+  if(c.width!==Math.round(W*dpr)||c.height!==Math.round(H*dpr)){c.width=Math.round(W*dpr);c.height=Math.round(H*dpr)} // keep text and dots round on any screen
+  g.setTransform(dpr,0,0,dpr,0,0);
+  const X=f=>f/FMAX*W,tx=X(M.target);
   g.clearRect(0,0,W,H);
-  g.fillStyle="rgba(31,157,85,.28)";g.fillRect(0,0,tx,H);
+  const ty=X(Math.min(FMAX,M.target+YELLOW_HZ));
+  g.fillStyle="rgba(31,157,85,.28)";g.fillRect(0,0,tx,H);g.fillStyle="rgba(255,213,0,.13)";g.fillRect(tx,0,ty-tx,H);g.fillStyle="rgba(255,59,59,.08)";g.fillRect(ty,0,W-ty,H);
   g.strokeStyle="#FFD500";g.lineWidth=3;g.setLineDash([8,6]);g.beginPath();g.moveTo(tx,0);g.lineTo(tx,H);g.stroke();g.setLineDash([]);
   g.fillStyle="rgba(255,255,255,.45)";g.font="13px sans-serif";
   for(let f=1000;f<FMAX;f+=1000)g.fillText(f/1000+"k Hz",X(f)+3,H-5);
-  g.fillStyle="#7CE3A1";g.font="bold 16px sans-serif";g.fillText("R zone",8,20);
+  g.fillStyle="#7CE3A1";g.font="bold 16px sans-serif";g.fillText("R zone",8,H-26);
+  const scale=sp=>{let lo=Infinity,hi=-Infinity;for(const v of sp){if(v<lo)lo=v;if(v>hi)hi=v}return v=>H-18-(v-lo)/(hi-lo||1)*(H-40)};
+  // dashed target curve with hollow rings on its three target peaks
+  const tc=M.tc||(M.tc=targetCurve()),TY=scale(tc);
+  g.strokeStyle="rgba(255,255,255,.75)";g.lineWidth=2;g.setLineDash([6,5]);g.beginPath();
+  for(let b=0;b<BINS;b++)g[b?"lineTo":"moveTo"](b/(BINS-1)*W,TY(tc[b]));g.stroke();g.setLineDash([]);
+  tc.formants.forEach((f,i)=>{const x=X(f),y=TY(tc[Math.round(f/FMAX*(BINS-1))]);
+    g.strokeStyle=i===2?"#FFD500":"#fff";g.lineWidth=i===2?3:2;g.beginPath();g.arc(x,y,i===2?13:8,0,7);g.stroke();
+    if(i===2){g.font="16px sans-serif";g.fillText("🎯",x-9,y-18)}});
+  g.fillStyle="rgba(255,255,255,.7)";g.font="13px sans-serif";g.fillText("- - - target",W-82,20);
   if(!M.spec)return;
-  let lo=Infinity,hi=-Infinity;for(const v of M.spec){if(v<lo)lo=v;if(v>hi)hi=v}
-  const Y=v=>H-18-(v-lo)/(hi-lo||1)*(H-40);
-  const inZone=M.voiced&&M.f3&&M.f3<=M.target;
+  const Y=scale(M.spec);
+  const lt=M.voiced?lightOf(M.f3):"",col={g:"#7CE3A1",y:"#FFD500",r:"#ff6b6b"}[lt]||"#5fb3ff";
   g.globalAlpha=M.voiced?1:.35;
   g.beginPath();g.moveTo(0,H);for(let b=0;b<BINS;b++)g.lineTo(b/(BINS-1)*W,Y(M.spec[b]));g.lineTo(W,H);g.closePath();
-  g.fillStyle=inZone?"rgba(124,227,161,.45)":"rgba(10,108,194,.5)";g.fill();
-  g.strokeStyle=inZone?"#7CE3A1":"#5fb3ff";g.lineWidth=3;g.stroke();
+  g.fillStyle={g:"rgba(124,227,161,.4)",y:"rgba(255,213,0,.3)",r:"rgba(255,107,107,.3)"}[lt]||"rgba(10,108,194,.45)";g.fill();
+  g.strokeStyle=col;g.lineWidth=3;g.stroke();
   const fm=M.fm.slice(0,3);if(M.f3&&fm.length===3)fm[2]=M.f3;
   fm.forEach((f,i)=>{const b=Math.round(f/FMAX*(BINS-1)),x=X(f),y=Y(M.spec[b]);
-    g.fillStyle=i===2?(inZone?"#7CE3A1":"#FFD500"):"#fff";g.beginPath();g.arc(x,y,i===2?10:5,0,7);g.fill();
+    g.fillStyle=i===2?col:"#fff";g.beginPath();g.arc(x,y,i===2?10:5,0,7);g.fill();
     if(i===2){g.fillStyle="#111";g.font="bold 13px sans-serif";g.fillText("3",x-4,y+5)}});
   g.globalAlpha=1;
 }
@@ -312,7 +347,7 @@ function initMirrorSettings(){
   $("#mTarget").oninput=e=>{setTarget(+e.target.value);M.preset="custom";$("#mPreset").value="custom";localStorage.setItem("rPreset","custom")};
   $("#mSens").oninput=e=>{M.sens=+e.target.value;localStorage.setItem("rSens",M.sens)};
 }
-function setTarget(v){M.target=v;localStorage.setItem("rTarget",v);$("#mTarget").value=v;$("#mTargetTxt").textContent=v+" Hz";drawMirror()}
+function setTarget(v){M.target=v;M.tc=null;localStorage.setItem("rTarget",v);$("#mTarget").value=v;$("#mTargetTxt").textContent=v+" Hz";drawMirror()}
 
 initMirrorSettings();renderPos();renderProg();renderToday();renderBook();startRound();
 </script></body></html>
