@@ -12,7 +12,7 @@ Host with GitHub Pages: Settings > Pages > Deploy from branch > main / root.
 
 ## Sound mirror
 
-A live picture of the voice, like the [staRt](https://bitslabstart.com/) app. It draws the shape of the sound (an LPC spectrum) and marks the first three formants. A good R pulls the 3rd bump (F3) down toward the 2nd; when it crosses the dashed line into the green **R zone** the curve turns green, and holding it fills the meter. Each try logs the median F3 during the recording (`f3_hz` in the CSV), so you can watch it drop over weeks.
+A live picture of the voice, like the [staRt](https://bitslabstart.com/) app. It draws the shape of the sound (an LPC spectrum) and marks the first three formants. A good R pulls the 3rd bump (F3) down toward the 2nd; when it crosses the dashed line into the green **R zone** the curve turns green, and holding it fills the meter. A dashed **target curve** shows where the three bumps of a good R should sit for the chosen speaker, with a 🎯 ring on the 3rd. A **stoplight** next to the mirror shows green when F3 is in the R zone, yellow when it is within 400 Hz of the line ("almost"), and red when it is further right (change `YELLOW_HZ` in the script to widen or narrow yellow). Each try logs the median F3 during the recording (`f3_hz` and its stoplight color `light` in the CSV), so you can watch it drop over weeks.
 
 Grown-up settings: speaker preset for the R zone line (child 5–9 is 2200 Hz), a slider to make it harder, mic sensitivity, and "show mirror" (every word, every other word, off) so the visual help can fade as the R gets steady. Works in Chrome, Edge and Safari; use a quiet room.
 
