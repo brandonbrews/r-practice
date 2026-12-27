@@ -18,7 +18,7 @@ Grown-up settings: speaker preset for the R zone line (child 5–9 is 2200 Hz), 
 
 ## Keeping it fun
 
-Daily goal bar (50 tries), day streak, a star for every "good R" rating, and a sticker book with a new sticker for every finished round. A "Tips for grown-ups" section on the page sums up the practice principles.
+Daily goal bar (2 rounds a day, plus a 3rd bonus round), day streak, a star for every "good R" rating, and a sticker book with a new sticker for every finished round. A "Tips for grown-ups" section on the page sums up the practice principles.
 
 ## Practice timer and stoplight tally
 

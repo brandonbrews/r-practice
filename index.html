@@ -23,7 +23,7 @@ small,.note{opacity:.8;font-size:15px}audio{width:100%;margin-top:8px}.hide{disp
 .session .tal b{display:inline-block;min-width:1.4em}.session small{font-weight:400}.session .chip{min-height:40px;font-size:16px;padding:0 14px;margin-left:auto}
 #timer.paused{opacity:.55}
 .today{display:flex;flex-wrap:wrap;gap:8px 18px;align-items:center;font-size:18px;margin:4px 0 8px}
-.bar{flex:1;min-width:160px;height:16px;border-radius:8px;background:#3d2f7a;overflow:hidden}.bar i{display:block;height:100%;width:0;background:var(--green);transition:width .4s}
+.bar{flex:1;min-width:160px;height:16px;border-radius:8px;background:#3d2f7a;overflow:hidden}.bar{position:relative}.bar b{position:absolute;top:0;bottom:0;width:3px;background:#fff;opacity:.7}.bar i.bonus{background:var(--yellow)}.bar i{display:block;height:100%;width:0;background:var(--green);transition:width .4s}
 .mirror{margin:14px auto 0;max-width:700px}.mwrap{display:flex;gap:10px;align-items:stretch}.mwrap canvas{flex:1;min-width:0}
 .light{width:58px;flex:none;background:#0d0a1f;border-radius:14px;display:flex;flex-direction:column;justify-content:space-around;align-items:center;padding:6px 0}
 .light i{width:40px;height:40px;border-radius:50%;opacity:.18;transition:opacity .15s,box-shadow .15s}
@@ -48,7 +48,7 @@ details summary{cursor:pointer;font-weight:700}details li{margin:6px 0;font-size
 <div class="session" aria-live="polite"><span id="timer" title="Practice time this session (pauses after 90 seconds with no activity)">⏱ 0:00</span>
   <span id="sTries">🎤 0 tries</span><span class="tal" title="This session's tries by stoplight color">🟢 <b id="tg">0</b> 🟡 <b id="ty">0</b> 🔴 <b id="tr">0</b></span>
   <small id="todayTal"></small><button class="chip" id="newSess">↺ New session</button></div>
-<div class="today"><span id="streak"></span><span id="stars"></span><span id="goalTxt"></span><div class="bar"><i id="goalBar"></i></div></div>
+<div class="today"><span id="streak"></span><span id="stars"></span><span id="goalTxt"></span><div class="bar"><i id="goalBar"></i><b id="goalMark"></b></div></div>
 <div class="row" id="pos"></div>
 <div class="row" id="modes"></div>
 
@@ -89,8 +89,8 @@ details summary{cursor:pointer;font-weight:700}details li{margin:6px 0;font-size
 </div>
 
 <details class="panel"><summary>Tips for grown-ups: keeping practice fun and effective</summary><ul>
-  <li><b>Short and often beats long.</b> 5–10 minutes most days. The streak counter and daily goal bar at the top track this.</li>
-  <li><b>Lots of tries.</b> Aim for many quick tries per session (the daily goal is 50). Count tries, not minutes.</li>
+  <li><b>Short and often beats long.</b> 5–10 minutes most days. The daily goal is 2 rounds, with a 3rd as a bonus; the streak counter and goal bar at the top track this.</li>
+  <li><b>Lots of tries.</b> Aim for many quick tries per session (each round is 10 tries). Count tries, not minutes.</li>
   <li><b>Start where it works.</b> Use the mirror and the easiest position first (often "er" at the end of words, like "bear"). Move to Phrases, then Sentences, only once Words are mostly good.</li>
   <li><b>Fade the help.</b> The mirror and feedback after every try help a new sound appear. Once it is mostly right, switch the mirror to every other word, then off, and rate less often, so your child learns to hear it without the picture.</li>
   <li><b>Mix it up.</b> "Mixed" position and shuffled words make practice feel harder but the skill sticks better than many of the same word in a row.</li>
@@ -118,7 +118,7 @@ const BUCKS={kid:"Bowden",perRound:10,dailyMax:30,
 const an=w=>/^[aeiou]/i.test(w)?"an":"a";
 const CARRIERS=[w=>`I see ${an(w)} ${w}.`,w=>`I have ${an(w)} ${w}.`,w=>`Look at the ${w}.`,w=>`I like the ${w}.`];
 const MODES=["Words","Phrases","Sentences"],POS=["Beginning","Middle","End"];
-const ROUND=10,DAILY_GOAL=50,$=s=>document.querySelector(s);
+const ROUND=10,DAILY_GOAL=2,BONUS_ROUNDS=1,$=s=>document.querySelector(s);
 const STICKERS="🦖🐙🦄🐲🦊🐼🐸🐯🦁🐵🦉🐳🦋🐞🌵🍩🍕🧁🎈🎸🚂🛸🏆👑💎🌟🪐🌋🎃🧸".match(/\p{Extended_Pictographic}/gu);
 let pos=localStorage.getItem("rPos")||"Middle",mode=localStorage.getItem("rMode")||"Words",queue=[],cur=null,n=0,rd=[],stream=null,mr=null,chunks=[],self="";
 const store=()=>{try{return JSON.parse(localStorage.getItem("rLog")||"[]")}catch(e){return[]}};
@@ -171,6 +171,7 @@ function finish(){
   $("#sum").textContent=`${g} of ${rd.length} sounded like a good R. Stoplight: 🟢 ${cnt("g")} 🟡 ${cnt("y")} 🔴 ${cnt("r")}. Great work! You earned a sticker.`;
   const st=STICKERS[Math.floor(Math.random()*STICKERS.length)],book=JSON.parse(localStorage.getItem("rBook")||"[]");
   book.push(st);localStorage.setItem("rBook",JSON.stringify(book));$("#newSticker").textContent=st;renderBook();
+  const rl=roundsLog();rl.push(new Date().toISOString());localStorage.setItem("rRounds",JSON.stringify(rl.slice(-200)));renderToday();
   creditBucks(g,rd.length);
 }
 /* Full-screen celebration: confetti of stars, coins and rockets, a chime, and a message that can be updated. Tap to close. */
@@ -227,13 +228,16 @@ function renderBook(){const b=JSON.parse(localStorage.getItem("rBook")||"[]");$(
 const day=d=>{const x=new Date(d);return x.getFullYear()+"-"+(x.getMonth()+1)+"-"+x.getDate()};
 function renderToday(){
   const log=store(),today=day(Date.now()),days=new Set(log.map(x=>day(x.t)));
-  const nToday=log.filter(x=>day(x.t)===today).length,stars=log.filter(x=>x.parent==="good").length;
+  const stars=log.filter(x=>x.parent==="good").length;
   let streak=0,d=new Date();if(!days.has(day(d)))d.setDate(d.getDate()-1);
   while(days.has(day(d))){streak++;d.setDate(d.getDate()-1)}
   $("#streak").textContent=`🔥 ${streak}-day streak`;$("#stars").textContent=`⭐ ${stars} star${stars===1?"":"s"}`;
-  $("#goalTxt").textContent=nToday>=DAILY_GOAL?`🏆 Goal done! ${nToday} tries today`:`Today: ${nToday} / ${DAILY_GOAL} tries`;
-  $("#goalBar").style.width=Math.min(100,nToday/DAILY_GOAL*100)+"%";
+  const r=roundsLog().filter(t=>day(t)===today).length,all=DAILY_GOAL+BONUS_ROUNDS;
+  $("#goalTxt").textContent=r<DAILY_GOAL?`Today: ${r} / ${DAILY_GOAL} rounds`:r<all?`🏆 Goal done! Bonus round for ${BUCKS.perRound} more Space Bucks?`:`🌟 Goal + bonus done! ${r} rounds today`;
+  $("#goalBar").style.width=Math.min(100,r/all*100)+"%";$("#goalBar").classList.toggle("bonus",r>DAILY_GOAL);
+  $("#goalMark").style.left=`calc(${DAILY_GOAL/all*100}% - 1px)`;
 }
+function roundsLog(){try{return JSON.parse(localStorage.getItem("rRounds")||"[]")}catch(e){return[]}}
 /* Practice session: active time and tries by stoplight color. A session carries over a page reload,
    and a new one starts after 30 minutes away or with the "New session" button. Time only runs while the page
    is visible and something happened in the last 90 seconds (a tap, or voice on the mirror). */
