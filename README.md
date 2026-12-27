@@ -4,7 +4,7 @@ A small practice page for /r/ sounds: pick a word position (beginning, middle, e
 
 Three levels: **Words**, **Phrases** (rotating carrier phrases like "I see a ___"), and **Sentences** (every R is highlighted). The progress table tracks each level separately.
 
-**Space Bucks:** each finished round credits Bowden in the family Space Bucks sheet (1 per good R plus 2 for finishing, up to 30 a day) and adds an "R Practice" row to the Log tab. Change the amounts or the kid in the `BUCKS` line near the top of the script. This only works from the GitHub Pages address, since the Sheets proxy only answers the family's own pages.
+**Space Bucks:** each finished round credits Bowden in the family Space Bucks sheet (10 per finished round, up to 30 a day), shows a celebration screen, and adds an "R Practice" row to the Log tab. Change the amounts or the kid in the `BUCKS` line near the top of the script. This only works from the GitHub Pages address, since the Sheets proxy only answers the family's own pages.
 
 Edit the `WORDS` and `SENT` lists at the top of the script in `index.html` to match the speech therapist's target words.
 
@@ -18,7 +18,7 @@ Grown-up settings: speaker preset for the R zone line (child 5–9 is 2200 Hz), 
 
 ## Keeping it fun
 
-Daily goal bar (50 tries), day streak, a star for every "good R" rating, and a sticker book with a new sticker for every finished round. A "Tips for grown-ups" section on the page sums up the practice principles.
+Daily goal bar (2 rounds a day, plus a 3rd bonus round), day streak, a star for every "good R" rating, and a sticker book with a new sticker for every finished round. A "Tips for grown-ups" section on the page sums up the practice principles.
 
 ## Practice timer and stoplight tally
 
