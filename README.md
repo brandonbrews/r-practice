@@ -19,3 +19,7 @@ Grown-up settings: speaker preset for the R zone line (child 5–9 is 2200 Hz), 
 ## Keeping it fun
 
 Daily goal bar (50 tries), day streak, a star for every "good R" rating, and a sticker book with a new sticker for every finished round. A "Tips for grown-ups" section on the page sums up the practice principles.
+
+## Practice timer and stoplight tally
+
+The bar at the top shows this session's practice time, number of tries, and how many tries came out 🟢 green, 🟡 yellow and 🔴 red on the stoplight, plus today's totals. The timer only runs while the page is open and something happened in the last 90 seconds (a tap or voice on the mirror), so breaks don't count. A session carries over a reload; a new one starts after 30 minutes away or with **New session**. The round summary also shows the round's stoplight tally.

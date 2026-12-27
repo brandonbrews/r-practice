@@ -19,6 +19,9 @@ button{font:inherit;color:#fff;cursor:pointer}h1{font-size:34px;margin:0 0 10px}
 table{width:100%;border-collapse:collapse;font-size:18px}th,td{padding:6px 8px;text-align:center;border-bottom:1px solid var(--line)}th:first-child,td:first-child{text-align:left}
 .panel{background:var(--ink);border:1px solid var(--line);border-radius:18px;padding:14px 18px;margin:14px 0}
 small,.note{opacity:.8;font-size:15px}audio{width:100%;margin-top:8px}.hide{display:none!important}
+.session{display:flex;flex-wrap:wrap;gap:8px 16px;align-items:center;background:var(--ink);border:2px solid var(--line);border-radius:18px;padding:8px 16px;margin:6px 0 10px;font-size:22px;font-weight:700}
+.session .tal b{display:inline-block;min-width:1.4em}.session small{font-weight:400}.session .chip{min-height:40px;font-size:16px;padding:0 14px;margin-left:auto}
+#timer.paused{opacity:.55}
 .today{display:flex;flex-wrap:wrap;gap:8px 18px;align-items:center;font-size:18px;margin:4px 0 8px}
 .bar{flex:1;min-width:160px;height:16px;border-radius:8px;background:#3d2f7a;overflow:hidden}.bar i{display:block;height:100%;width:0;background:var(--green);transition:width .4s}
 .mirror{margin:14px auto 0;max-width:700px}.mwrap{display:flex;gap:10px;align-items:stretch}.mwrap canvas{flex:1;min-width:0}
@@ -33,6 +36,9 @@ small,.note{opacity:.8;font-size:15px}audio{width:100%;margin-top:8px}.hide{disp
 details summary{cursor:pointer;font-weight:700}details li{margin:6px 0;font-size:17px}
 </style></head><body>
 <h1>🎤 R Practice</h1>
+<div class="session" aria-live="polite"><span id="timer" title="Practice time this session (pauses after 90 seconds with no activity)">⏱ 0:00</span>
+  <span id="sTries">🎤 0 tries</span><span class="tal" title="This session's tries by stoplight color">🟢 <b id="tg">0</b> 🟡 <b id="ty">0</b> 🔴 <b id="tr">0</b></span>
+  <small id="todayTal"></small><button class="chip" id="newSess">↺ New session</button></div>
 <div class="today"><span id="streak"></span><span id="stars"></span><span id="goalTxt"></span><div class="bar"><i id="goalBar"></i></div></div>
 <div class="row" id="pos"></div>
 <div class="row" id="modes"></div>
@@ -116,7 +122,7 @@ function items(){
 }
 function renderPos(){
   $("#modes").innerHTML=MODES.map(m=>`<button class="chip ${m===mode?"on":""}" data-mode="${m}">${m}</button>`).join("");$("#pos").innerHTML=["Beginning","Middle","End","Mixed"].map(p=>`<button class="chip ${p===pos?"on":""}" data-pos="${p}">${p}</button>`).join("")}
-function startRound(){queue=shuffle(items()).slice(0,ROUND);n=0;rd=[];$("#done").classList.add("hide");$("#card").classList.remove("hide");next()}
+function startRound(){rdLights=[];queue=shuffle(items()).slice(0,ROUND);n=0;rd=[];$("#done").classList.add("hide");$("#card").classList.remove("hide");next()}
 const target=()=>cur.text;
 function next(){
   if(n>=queue.length)return finish();
@@ -147,11 +153,13 @@ async function toggleRec(){
 function rate(p){
   const f3=median(M.f3s);M.f3s=[];
   const log=store();log.push({t:new Date().toISOString(),word:cur.word,pos:cur.pos,mode:mode,text:cur.text,self:self||"",parent:p,f3:f3?Math.round(f3):"",light:lightOf(f3)});
-  localStorage.setItem("rLog",JSON.stringify(log));rd.push(p);n++;renderProg();renderToday();next();
+  localStorage.setItem("rLog",JSON.stringify(log));rd.push(p);n++;
+  const lt=lightOf(f3);S.tries++;if(lt)S[lt]++;rdLights.push(lt);saveSess();renderSess();renderProg();renderToday();next();
 }
 function finish(){
   $("#card").classList.add("hide");$("#done").classList.remove("hide");
-  const g=rd.filter(x=>x==="good").length;$("#sum").textContent=`${g} of ${rd.length} sounded like a good R. Great work! You earned a sticker.`;
+  const g=rd.filter(x=>x==="good").length,cnt=c=>rdLights.filter(x=>x===c).length;
+  $("#sum").textContent=`${g} of ${rd.length} sounded like a good R. Stoplight: 🟢 ${cnt("g")} 🟡 ${cnt("y")} 🔴 ${cnt("r")}. Great work! You earned a sticker.`;
   const st=STICKERS[Math.floor(Math.random()*STICKERS.length)],book=JSON.parse(localStorage.getItem("rBook")||"[]");
   book.push(st);localStorage.setItem("rBook",JSON.stringify(book));$("#newSticker").textContent=st;renderBook();
   creditBucks(g,rd.length);
@@ -191,6 +199,30 @@ function renderToday(){
   $("#goalTxt").textContent=nToday>=DAILY_GOAL?`🏆 Goal done! ${nToday} tries today`:`Today: ${nToday} / ${DAILY_GOAL} tries`;
   $("#goalBar").style.width=Math.min(100,nToday/DAILY_GOAL*100)+"%";
 }
+/* Practice session: active time and tries by stoplight color. A session carries over a page reload,
+   and a new one starts after 30 minutes away or with the "New session" button. Time only runs while the page
+   is visible and something happened in the last 90 seconds (a tap, or voice on the mirror). */
+const IDLE_MS=90000,NEW_SESSION_MS=30*60000;
+let S,rdLights=[],lastAct=0;
+const freshSess=()=>({secs:0,tries:0,g:0,y:0,r:0,last:Date.now()});
+function loadSess(){try{S=JSON.parse(localStorage.getItem("rSess")||"null")}catch(e){S=null}if(!S||Date.now()-S.last>NEW_SESSION_MS)S=freshSess()}
+const saveSess=()=>{S.last=Date.now();localStorage.setItem("rSess",JSON.stringify(S))};
+const touch=()=>{lastAct=Date.now()};
+const mmss=t=>Math.floor(t/60)+":"+String(t%60).padStart(2,"0");
+function renderSess(){
+  const active=document.visibilityState==="visible"&&Date.now()-lastAct<IDLE_MS;
+  $("#timer").textContent=(active?"⏱ ":"⏸ ")+mmss(S.secs);$("#timer").classList.toggle("paused",!active);
+  $("#sTries").textContent=`🎤 ${S.tries} ${S.tries===1?"try":"tries"}`;$("#tg").textContent=S.g;$("#ty").textContent=S.y;$("#tr").textContent=S.r;
+  let tm={};try{tm=JSON.parse(localStorage.getItem("rTime")||"{}")}catch(e){}
+  const today=day(Date.now()),lg=store().filter(x=>day(x.t)===today),c=k=>lg.filter(x=>x.light===k).length;
+  $("#todayTal").textContent=`Today: ⏱ ${mmss(tm[today]||0)} · 🟢 ${c("g")} 🟡 ${c("y")} 🔴 ${c("r")}`;
+}
+function tick(){
+  if(document.visibilityState==="visible"&&Date.now()-lastAct<IDLE_MS){
+    S.secs++;let tm={};try{tm=JSON.parse(localStorage.getItem("rTime")||"{}")}catch(e){}
+    const d=day(Date.now());tm[d]=(tm[d]||0)+1;localStorage.setItem("rTime",JSON.stringify(tm));saveSess()}
+  renderSess();
+}
 const median=a=>{if(!a.length)return 0;const b=[...a].sort((x,y)=>x-y);return b[b.length>>1]};
 const modeOf=x=>x.mode||(x.sentence?"Phrases":"Words");
 function renderProg(){
@@ -204,7 +236,8 @@ function exportCsv(){
   const a=document.createElement("a");a.href=URL.createObjectURL(new Blob([rows.map(r=>r.join(",")).join("\n")],{type:"text/csv"}));a.download="r-practice-log.csv";a.click();
 }
 document.addEventListener("click",e=>{
-  const b=e.target.closest("button");if(!b)return;const d=b.dataset;
+  const b=e.target.closest("button");if(!b)return;const d=b.dataset;if(b.id!=="newSess")touch();
+  if(b.id==="newSess"){S=freshSess();lastAct=0;saveSess();renderSess();return}
   if(d.mode){mode=d.mode;localStorage.setItem("rMode",mode);renderPos();startRound()}
   else if(d.pos){pos=d.pos;localStorage.setItem("rPos",pos);renderPos();startRound()}
   else if(d.s){self=d.s;document.querySelectorAll("#selfRate button").forEach(x=>x.style.borderColor=x===b?"#FFD500":"")}
@@ -288,7 +321,7 @@ function mirrorFrame(){
   if(!M.run)return;
   M.an.getFloatTimeDomainData(M.buf);
   let rms=0;for(const v of M.buf)rms+=v*v;rms=Math.sqrt(rms/M.buf.length);
-  M.voiced=rms>0.06*Math.pow(0.68,M.sens);
+  M.voiced=rms>0.06*Math.pow(0.68,M.sens);if(M.voiced)touch();
   if(M.voiced){const sp=lpcSpectrum(M.buf,M.ctx.sampleRate);
     if(sp){if(!M.spec)M.spec=sp;else for(let b=0;b<BINS;b++)M.spec[b]=0.6*M.spec[b]+0.4*sp[b];
       M.fm=sp.formants;M.hist.push(sp.formants.length>=3?sp.formants[2]:0);if(M.hist.length>7)M.hist.shift();
@@ -349,5 +382,6 @@ function initMirrorSettings(){
 }
 function setTarget(v){M.target=v;M.tc=null;localStorage.setItem("rTarget",v);$("#mTarget").value=v;$("#mTargetTxt").textContent=v+" Hz";drawMirror()}
 
-initMirrorSettings();renderPos();renderProg();renderToday();renderBook();startRound();
+loadSess();setInterval(tick,1000);
+initMirrorSettings();renderPos();renderProg();renderToday();renderBook();renderSess();startRound();
 </script></body></html>
