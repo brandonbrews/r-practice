@@ -82,10 +82,10 @@ details summary{cursor:pointer;font-weight:700}details li{margin:6px 0;font-size
 
 <div class="panel set"><b>Sound mirror settings</b> <small>(for grown-ups)</small><br>
   <label>Show mirror <select id="mShow"><option value="always">Every word</option><option value="half">Every other word</option><option value="off">Off (ears only)</option></select></label>
-  <label>Speaker <select id="mPreset"><option value="2200">Child 5–9</option><option value="2100">Child 10–12</option><option value="2000">Teen/adult (female)</option><option value="1800">Teen/adult (male)</option><option value="custom">Custom</option></select></label>
-  <label>R zone line <input type="range" id="mTarget" min="1500" max="3000" step="50"> <span id="mTargetTxt"></span></label>
+  <label>Speaker <select id="mPreset"><option value="child">Child 5–9</option><option value="tween">Child 10–12</option><option value="woman">Teen/adult (female)</option><option value="man">Teen/adult (male)</option><option value="custom">Custom</option></select></label>
+  <label>R zone line <input type="range" id="mTarget" min="1500" max="3300" step="50"> <span id="mTargetTxt"></span></label>
   <label>Mic sensitivity <input type="range" id="mSens" min="1" max="10" step="1"></label>
-  <p class="note">The dashed curve shows where the bumps of a good R should sit for this speaker. The stoplight is green when the 3rd bump is left of the line, yellow when it is within 400 Hz of it, and red when it is further right. The mirror draws the shape of the sound (an LPC spectrum, the same kind of picture the staRt app uses). A good R pulls the 3rd bump (F3) down toward the 2nd. Lower the line to make it harder, but not below about 1500. Long vowels like "errr" are easiest to start with. Turn the mirror down to "every other word" and then "off" as the R gets steady, so the ear takes over.</p>
+  <p class="note">The dashed curve shows where the bumps of a good R should sit for this speaker. The stoplight scores the best R moment in each try, not the whole word, because the vowels around an R always sit to the right. Green means the 3rd bump got left of the line, yellow means it got close, and red means no R was caught yet. Set Speaker to whoever is talking. The computer can miss a good R, so your ear has the final say. The mirror draws the shape of the sound (an LPC spectrum, the same kind of picture the staRt app uses). A good R pulls the 3rd bump (F3) down toward the 2nd. Move the line left to make it harder, or right to make it easier. Long vowels like "errr" are easiest to start with. Turn the mirror down to "every other word" and then "off" as the R gets steady, so the ear takes over.</p>
 </div>
 
 <details class="panel"><summary>Tips for grown-ups: keeping practice fun and effective</summary><ul>
@@ -153,22 +153,23 @@ async function getMic(){
 async function toggleRec(){
   if(mr&&mr.state==="recording"){mr.stop();return}
   if(!await getMic())return;
-  M.f3s=[];M.recording=true;
+  M.f3s=[];M.frames=[];M.best=0;M.done=false;M.recording=true;
   chunks=[];mr=new MediaRecorder(stream);mr.ondataavailable=e=>chunks.push(e.data);
-  mr.onstop=()=>{clearTimeout(mr.t);M.recording=false;const a=$("#play");a.src=URL.createObjectURL(new Blob(chunks,{type:mr.mimeType}));a.classList.remove("hide");a.play();
+  mr.onstop=()=>{clearTimeout(mr.t);M.recording=false;M.done=true;showResult();const a=$("#play");a.src=URL.createObjectURL(new Blob(chunks,{type:mr.mimeType}));a.classList.remove("hide");a.play();
     $("#rec").textContent="🎤 Try again";$("#rec").classList.remove("rec");$("#selfRate").classList.remove("hide");$("#grown").classList.remove("hide")};
   mr.start();$("#rec").textContent="⏹ Stop";$("#rec").classList.add("rec");mr.t=setTimeout(()=>mr.state==="recording"&&mr.stop(),6000);
 }
 function rate(p){
-  const f3=median(M.f3s);M.f3s=[];
-  const log=store();log.push({t:new Date().toISOString(),word:cur.word,pos:cur.pos,mode:mode,text:cur.text,self:self||"",parent:p,f3:f3?Math.round(f3):"",light:lightOf(f3)});
+  const f3=median(M.f3s),best=M.best,lt=lightOf(best);M.f3s=[];M.frames=[];M.best=0;
+  const log=store();log.push({t:new Date().toISOString(),word:cur.word,pos:cur.pos,mode:mode,text:cur.text,self:self||"",parent:p,f3:f3?Math.round(f3):"",best:best?Math.round(best):"",light:lt});
   localStorage.setItem("rLog",JSON.stringify(log));rd.push(p);n++;
-  const lt=lightOf(f3);S.tries++;if(lt)S[lt]++;rdLights.push(lt);saveSess();renderSess();renderProg();renderToday();next();
+  S.tries++;if(lt)S[lt]++;rdLights.push(lt);saveSess();renderSess();renderProg();renderToday();next();
 }
 function finish(){
   $("#card").classList.add("hide");$("#done").classList.remove("hide");
   const g=rd.filter(x=>x==="good").length,cnt=c=>rdLights.filter(x=>x===c).length;
-  $("#sum").textContent=`${g} of ${rd.length} sounded like a good R. Stoplight: 🟢 ${cnt("g")} 🟡 ${cnt("y")} 🔴 ${cnt("r")}. Great work! You earned a sticker.`;
+  const lit=[cnt("g")&&`🟢 ${cnt("g")} strong`,cnt("y")&&`🟡 ${cnt("y")} almost there`].filter(Boolean).join(" and ");
+  $("#sum").textContent=`${g} of ${rd.length} sounded like a good R. ${lit?`The stoplight caught ${lit}. `:""}Great work! You earned a sticker.`;
   const st=STICKERS[Math.floor(Math.random()*STICKERS.length)],book=JSON.parse(localStorage.getItem("rBook")||"[]");
   book.push(st);localStorage.setItem("rBook",JSON.stringify(book));$("#newSticker").textContent=st;renderBook();
   const rl=roundsLog();rl.push(new Date().toISOString());localStorage.setItem("rRounds",JSON.stringify(rl.slice(-200)));renderToday();
@@ -271,7 +272,7 @@ function renderProg(){
   el.innerHTML="<table><tr><th></th>"+MODES.map(m=>`<th>${m}</th>`).join("")+"</tr>"+POS.map(p=>`<tr><td>${p}</td>`+MODES.map(m=>`<td>${cell(p,m)}</td>`).join("")+"</tr>").join("")+"</table>";
 }
 function exportCsv(){
-  const rows=[["time","word_or_sentence","position","mode","self","parent","f3_hz","light"],...store().map(x=>[x.t,'"'+(x.text||x.word)+'"',x.pos,modeOf(x),x.self,x.parent,x.f3||"",{g:"green",y:"yellow",r:"red"}[x.light]||""])];
+  const rows=[["time","word_or_sentence","position","mode","self","parent","f3_hz","light","best_f3_hz"],...store().map(x=>[x.t,'"'+(x.text||x.word)+'"',x.pos,modeOf(x),x.self,x.parent,x.f3||"",{g:"green",y:"yellow",r:"red"}[x.light]||"",x.best||""])];
   const a=document.createElement("a");a.href=URL.createObjectURL(new Blob([rows.map(r=>r.join(",")).join("\n")],{type:"text/csv"}));a.download="r-practice-log.csv";a.click();
 }
 document.addEventListener("click",e=>{
@@ -287,9 +288,13 @@ document.addEventListener("click",e=>{
 });
 /* ---------- Sound mirror: a live LPC spectrum of the voice, with an "R zone" for the 3rd formant (F3) ---------- */
 const FMAX=4500,BINS=300,ORDER=12;
-const M={show:localStorage.getItem("rMShow")||"always",target:+localStorage.getItem("rTarget")||2200,preset:localStorage.getItem("rPreset")||"2200",
-  sens:+(localStorage.getItem("rSens")||5),fm:[],hist:[],ctx:null,an:null,buf:null,spec:null,f3:0,voiced:false,run:false,recording:false,f3s:[],hold:0,cheer:0};
-function lpcSpectrum(x,sr){
+/* R zone line for each speaker, in Hz. A rough starting point: smaller mouths make every sound higher. */
+const LINES={child:2800,tween:2450,woman:2300,man:1900};
+{const old={2200:"child",2100:"tween",2000:"woman",1800:"man"}[localStorage.getItem("rPreset")||"2200"]; // presets used to be saved as their Hz value
+  if(old){localStorage.setItem("rPreset",old);localStorage.setItem("rTarget",LINES[old])}}
+const M={show:localStorage.getItem("rMShow")||"always",target:+localStorage.getItem("rTarget")||LINES.child,preset:localStorage.getItem("rPreset")||"child",
+  sens:+(localStorage.getItem("rSens")||5),fm:[],hist:[],ctx:null,an:null,buf:null,spec:null,f3:0,voiced:false,run:false,recording:false,f3s:[],frames:[],best:0,done:false,hold:0,cheer:0};
+function lpcSpectrum(x,sr,f0){
   const d=Math.max(1,Math.round(sr/11025)),fs=sr/d,N=Math.floor(x.length/d),w=new Float64Array(N);
   let prev=0;
   for(let i=0;i<N;i++){let v=0;for(let k=0;k<d;k++)v+=x[i*d+k];v/=d;     // average down to ~11 kHz
@@ -300,15 +305,17 @@ function lpcSpectrum(x,sr){
   const a=new Float64Array(ORDER+1);a[0]=1;let e=r[0];                  // Levinson-Durbin
   for(let i=1;i<=ORDER;i++){let acc=r[i];for(let j=1;j<i;j++)acc+=a[j]*r[i-j];
     const k=-acc/e,t=a.slice();for(let j=1;j<i;j++)a[j]=t[j]+k*t[i-j];a[i]=k;e*=1-k*k;if(e<=0)return null}
-  const out=new Float32Array(BINS);out.formants=formants(a,fs);
+  const out=new Float32Array(BINS);out.formants=formants(a,fs,f0||0);out.f3=pickF3(out.formants);
   for(let b=0;b<BINS;b++){const om=2*Math.PI*(b/(BINS-1)*FMAX)/fs;let re=0,im=0;
     for(let k=0;k<=ORDER;k++){re+=a[k]*Math.cos(k*om);im-=a[k]*Math.sin(k*om)}
     out[b]=-10*Math.log10(re*re+im*im)}
   return out;
 }
 /* Formants = angles of the LPC poles (roots of A(z)), found with Durand-Kerner. Close formants (F2 and F3 in a good R)
-   can melt into one bump on the curve, but they stay separate poles, so this still finds F3. */
-function formants(a,fs){
+   can melt into one bump on the curve, but they stay separate poles, so this still finds F3.
+   Poles near the pitch itself (f0) are the voice's hum, not a bump of the mouth. Children's high voices often show one,
+   and counting it would make the 2nd bump look like a very low 3rd bump. */
+function formants(a,fs,f0){
   const n=a.length-1,re=new Float64Array(n),im=new Float64Array(n);
   for(let i=0;i<n;i++){re[i]=0.9*Math.cos(2*Math.PI*i/n+0.4);im[i]=0.9*Math.sin(2*Math.PI*i/n+0.4)}
   for(let it=0;it<60;it++){let moved=0;
@@ -320,9 +327,12 @@ function formants(a,fs){
     if(moved<1e-10)break}
   const f=[];
   for(let i=0;i<n;i++){if(im[i]<=0)continue;const mag=Math.hypot(re[i],im[i]),fr=Math.atan2(im[i],re[i])*fs/2/Math.PI,bw=-Math.log(mag)*fs/Math.PI;
-    if(fr>150&&fr<FMAX&&bw<450)f.push(fr)}
+    if(fr>Math.max(150,1.35*f0)&&fr<FMAX&&bw<700)f.push(fr)}
   return f.sort((x,y)=>x-y);
 }
+/* F3 is normally the 3rd bump. In a real R it sits closer to the 2nd bump than to the 4th; when a low 3rd bump doesn't,
+   an extra bump slipped in below it and the next one up is the real F3. */
+const pickF3=f=>f.length<3?0:f[3]&&f[2]-f[1]>f[3]-f[2]&&f[2]<M.target*YELLOW?f[3]:f[2];
 async function startMirror(){
   if(!M.ctx){const AC=window.AudioContext||window.webkitAudioContext;M.ctx=new AC();
     M.an=M.ctx.createAnalyser();M.an.fftSize=2048;M.ctx.createMediaStreamSource(stream).connect(M.an);M.buf=new Float32Array(M.an.fftSize)}
@@ -330,16 +340,47 @@ async function startMirror(){
   if(!M.run){M.run=true;requestAnimationFrame(mirrorFrame)}
 }
 async function toggleMirrorOnly(){
+  M.done=false;
   if(M.run&&!M.recording){M.run=false;$("#mirOnly").textContent="🪞 Mirror only (no recording)";drawMirror();return}
   if(!await getMic())return;$("#mirOnly").textContent="⏸ Pause mirror";
 }
-/* Stoplight: green = 3rd bump inside the R zone, yellow = within YELLOW_HZ above the line (almost), red = further right. */
-const YELLOW_HZ=400;
-const lightOf=f3=>!f3?"":f3<=M.target?"g":f3<=M.target+YELLOW_HZ?"y":"r";
+/* Stoplight: green = 3rd bump inside the R zone, yellow = up to YELLOW times the line (almost), red = further right. */
+const YELLOW=1.18;
+const lightOf=f3=>!f3?"":f3<=M.target?"g":f3<=M.target*YELLOW?"y":"r";
+/* A try is scored on its best R moment: the lowest F3 that holds for about a tenth of a second. The R is only a small part
+   of a word, and the vowels around it have a high F3, so a whole-word average would be red even for a perfect R.
+   Quiet frames (word edges, breath, room noise) are left out. */
+const R_MS=90;
+function bestR(frames){
+  const peak=Math.max(0,...frames.map(x=>x.rms)),F=frames.filter(x=>x.rms>.12*peak);let best=0;
+  for(let i=0;i<F.length;i++){const w=[];let end=0;
+    for(let j=i;j<F.length&&F[j].t-F[i].t<=R_MS;j++){w.push(F[j].f3);end=F[j].t}
+    if(w.length<3||end-F[i].t<R_MS*.6)continue;
+    const m=median(w);if(!best||m<best)best=m}
+  return best;
+}
+/* The voice's pitch (70-460 Hz), or 0 if the sound doesn't repeat like a voice. Hiss, breath and "s" don't, and their bumps are random. */
+function pitchOf(x,sr){
+  const d=Math.max(1,Math.round(sr/6000)),fs=sr/d,N=Math.floor(x.length/d),w=new Float32Array(N),ac=[];let mean=0,top=0;
+  for(let i=0;i<N;i++){let v=0;for(let k=0;k<d;k++)v+=x[i*d+k];w[i]=v/d;mean+=w[i]/N}
+  for(let i=0;i<N;i++)w[i]-=mean;
+  for(let L=Math.floor(fs/460);L<=fs/70;L++){let a=0,b=0,c=0;for(let i=0;i+L<N;i++){a+=w[i]*w[i+L];b+=w[i]*w[i];c+=w[i+L]*w[i+L]}ac[L]=a/Math.sqrt(b*c+1e-12);top=Math.max(top,ac[L])}
+  if(top<.5)return 0;
+  const L0=ac.findIndex((v,L)=>v>.85*top&&v>=(ac[L+1]||-1)&&v>=(ac[L-1]||-1));return fs/(L0>0?L0:ac.indexOf(top));   // first strong peak, so not an octave too low
+}
+/* After a try: say what went well, then one thing to do next. */
+const TIPS={Beginning:'start with a long "rrrr", then say the word',Middle:'slow down and stretch the R in the middle',End:'hold the R at the end: "rrrr"'};
+function showResult(){
+  if(!mirrorOn()||!cur)return;
+  M.best=bestR(M.frames);const c=lightOf(M.best),tip=mode==="Sentences"?"slow down and stretch each R":TIPS[cur.pos];setLight(c);
+  $("#mmsg").innerHTML=c==="g"?'<span class="zone">🟢 Strong R! Remember how your tongue felt.</span>':
+    c==="y"?"🟡 So close! Pull your tongue back a tiny bit more and hold it.":
+    c==="r"?`💪 Good try! Next time, ${tip}. Tongue back, lips relaxed.`:"👂 I couldn't hear that one well. Try again a little louder or closer.";
+}
 function setLight(c){document.querySelectorAll("#light i").forEach(i=>i.classList.toggle("on",i.classList.contains(c)));
   $("#light").setAttribute("aria-label","R stoplight: "+({g:"green",y:"yellow",r:"red"}[c]||"off"))}
 /* Target curve: what a good R looks like for this speaker. Formants are placed relative to the R zone line T
-   (for T=2200: F1≈600, F2≈1540, F3≈1980 Hz, close to published child values for a good R). */
+   (for T=2800: F1≈760, F2≈1960, F3≈2520 Hz). */
 function targetCurve(){
   const T=M.target,fs=11025,F=[[0.27*T,110],[0.7*T,130],[0.9*T,170]],out=new Float32Array(BINS);
   for(let b=0;b<BINS;b++){const om=2*Math.PI*(b/(BINS-1)*FMAX)/fs;let db=-6*Math.log2(1+b/(BINS-1)*FMAX/300);
@@ -351,7 +392,7 @@ function targetCurve(){
 }
 const mirrorOn=()=>M.show==="always"||(M.show==="half"&&n%2===0);
 function mirrorVisible(){
-  const on=mirrorOn();$(".mwrap").classList.toggle("hide",!on);setLight("");$("#mirOnly").classList.toggle("hide",!on);$(".mirror .meter").classList.toggle("hide",!on);
+  M.done=false;const on=mirrorOn();$(".mwrap").classList.toggle("hide",!on);setLight("");$("#mirOnly").classList.toggle("hide",!on);$(".mirror .meter").classList.toggle("hide",!on);
   $("#mmsg").innerHTML=on?$("#mmsg").innerHTML:(M.show==="off"?"":"👂 Ears only this time. Listen to your own R!");
   if(on&&!M.run)$("#mmsg").innerHTML='Press 🎤 Record or 🪞 Mirror and say "rrr". Match the dashed target bumps and turn the light <span class="zone">green</span>!';
   drawMirror();
@@ -361,20 +402,27 @@ function mirrorFrame(){
   M.an.getFloatTimeDomainData(M.buf);
   let rms=0;for(const v of M.buf)rms+=v*v;rms=Math.sqrt(rms/M.buf.length);
   M.voiced=rms>0.06*Math.pow(0.68,M.sens);if(M.voiced)touch();
-  if(M.voiced){const sp=lpcSpectrum(M.buf,M.ctx.sampleRate);
+  const f0=M.voiced?pitchOf(M.buf,M.ctx.sampleRate):0;
+  if(f0){const sp=lpcSpectrum(M.buf,M.ctx.sampleRate,f0);
     if(sp){if(!M.spec)M.spec=sp;else for(let b=0;b<BINS;b++)M.spec[b]=0.6*M.spec[b]+0.4*sp[b];
-      M.fm=sp.formants;M.hist.push(sp.formants.length>=3?sp.formants[2]:0);if(M.hist.length>7)M.hist.shift();
+      M.fm=sp.formants;M.hist.push(sp.f3);if(M.hist.length>7)M.hist.shift();
       const h=M.hist.filter(Boolean);M.f3=h.length>=4?median(h):0;            // median of recent frames keeps the dot steady
-      if(M.f3&&M.recording)M.f3s.push(M.f3)}}
+      if(M.recording){if(M.f3)M.f3s.push(M.f3);
+        if(sp.f3){M.frames.push({t:performance.now(),rms,f3:sp.f3});M.best=bestR(M.frames)}}}}
   const lt=M.voiced?lightOf(M.f3):"",inZone=lt==="g";
   M.hold=inZone?Math.min(60,M.hold+1):Math.max(0,M.hold-2);
   if(M.hold>=60&&!M.cheer){M.cheer=90}
   if(M.cheer)M.cheer--;
   if(mirrorOn()){
-    drawMirror();setLight(lt);$("#mfill").style.width=(M.hold/60*100)+"%";
-    $("#mmsg").innerHTML=M.cheer?"🌟 Super R! You held it in the zone! 🌟":!M.voiced?"Say \"rrr\" and match the dashed bumps…":
+    drawMirror();$("#mfill").style.width=(M.hold/60*100)+"%";
+    /* While recording, the light keeps the best R so far and never shows red, since vowels always sit to the right.
+       After the try the result stays up, so playing the recording back doesn't change it. */
+    const caught=lightOf(M.best);
+    if(M.recording){setLight(caught==="r"?"":caught);
+      $("#mmsg").innerHTML=caught==="g"?'<span class="zone">🟢 Got it! That\'s a strong R! 💪</span>':caught==="y"?"🟡 Almost! Stretch that R out…":"👂 Listening for your R…"}
+    else if(!M.done){setLight(lt);$("#mmsg").innerHTML=M.cheer?"🌟 Super R! You held it in the zone! 🌟":!M.voiced?"Say \"rrr\" and match the dashed bumps…":
       lt==="g"?'<span class="zone">Green light! Great R! Hold it… 💪</span>':lt==="y"?"🟡 Almost! Pull the 3rd bump a little more left ⬅️":
-      lt==="r"?"🔴 Pull the 3rd bump left, toward its dashed target ⬅️":"Keep going…";
+      lt==="r"?"Keep going! Tongue back, and slide the 3rd bump left ⬅️":"Keep going…"}
   }
   requestAnimationFrame(mirrorFrame);
 }
@@ -384,7 +432,7 @@ function drawMirror(){
   g.setTransform(dpr,0,0,dpr,0,0);
   const X=f=>f/FMAX*W,tx=X(M.target);
   g.clearRect(0,0,W,H);
-  const ty=X(Math.min(FMAX,M.target+YELLOW_HZ));
+  const ty=X(Math.min(FMAX,M.target*YELLOW));
   g.fillStyle="rgba(31,157,85,.28)";g.fillRect(0,0,tx,H);g.fillStyle="rgba(255,213,0,.13)";g.fillRect(tx,0,ty-tx,H);g.fillStyle="rgba(255,59,59,.08)";g.fillRect(ty,0,W-ty,H);
   g.strokeStyle="#FFD500";g.lineWidth=3;g.setLineDash([8,6]);g.beginPath();g.moveTo(tx,0);g.lineTo(tx,H);g.stroke();g.setLineDash([]);
   g.fillStyle="rgba(255,255,255,.45)";g.font="13px sans-serif";
@@ -415,7 +463,7 @@ function drawMirror(){
 function initMirrorSettings(){
   $("#mShow").value=M.show;$("#mPreset").value=M.preset;$("#mTarget").value=M.target;$("#mSens").value=M.sens;$("#mTargetTxt").textContent=M.target+" Hz";
   $("#mShow").onchange=e=>{M.show=e.target.value;localStorage.setItem("rMShow",M.show);mirrorVisible()};
-  $("#mPreset").onchange=e=>{M.preset=e.target.value;localStorage.setItem("rPreset",M.preset);if(M.preset!=="custom")setTarget(+M.preset)};
+  $("#mPreset").onchange=e=>{M.preset=e.target.value;localStorage.setItem("rPreset",M.preset);if(LINES[M.preset])setTarget(LINES[M.preset])};
   $("#mTarget").oninput=e=>{setTarget(+e.target.value);M.preset="custom";$("#mPreset").value="custom";localStorage.setItem("rPreset","custom")};
   $("#mSens").oninput=e=>{M.sens=+e.target.value;localStorage.setItem("rSens",M.sens)};
 }
