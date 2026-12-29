@@ -4,7 +4,7 @@ A small practice page for /r/ sounds: pick a word position (beginning, middle, e
 
 Three levels: **Words**, **Phrases** (rotating carrier phrases like "I see a ___"), and **Sentences** (every R is highlighted). The progress table tracks each level separately.
 
-**Space Bucks:** each finished round credits Bowden in the family Space Bucks sheet (10 per finished round, up to 30 a day), shows a celebration screen, and adds an "R Practice" row to the Log tab. Change the amounts or the kid in the `BUCKS` line near the top of the script. This only works from the GitHub Pages address, since the Sheets proxy only answers the family's own pages.
+**Space Bucks:** each finished round credits Bowden in the family Space Bucks sheet (10 per finished round, up to 30 a day), shows a celebration screen, and adds an "R Practice" row to the Log tab. Change the amounts or the kid in the `BUCKS` line near the top of the script. This only works from the GitHub Pages address, since the Sheets proxy only answers the family's own pages. It also needs the family PIN: open the family dashboard once on the device and enter it there, and this page uses the same saved PIN.
 
 Edit the `WORDS` and `SENT` lists at the top of the script in `index.html` to match the speech therapist's target words.
 
