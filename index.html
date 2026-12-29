@@ -114,7 +114,8 @@ const SENT={
 /* Space Bucks: each finished round credits the kid's total in the family Space Bucks sheet
    (same Sheet and Cloudflare proxy as the dashboard's chores page), adds a Log row and plays a celebration. */
 const BUCKS={kid:"Bowden",perRound:10,dailyMax:30,
-  proxy:"https://sheets-proxy.brandonhorn.workers.dev",sheet:"1Sj_yeVYQO_UVwXaXLLdZU0SxiW9Qd2EHCQH_vwhhQHU"};
+  proxy:"https://sheets-proxy.brandonhorn.workers.dev",sheet:"1Sj_yeVYQO_UVwXaXLLdZU0SxiW9Qd2EHCQH_vwhhQHU",
+  unlock:"/b-d-a-b-e-family-dashboard/"};
 const an=w=>/^[aeiou]/i.test(w)?"an":"a";
 const CARRIERS=[w=>`I see ${an(w)} ${w}.`,w=>`I have ${an(w)} ${w}.`,w=>`Look at the ${w}.`,w=>`I like the ${w}.`];
 const MODES=["Words","Phrases","Sentences"],POS=["Beginning","Middle","End"];
@@ -196,12 +197,14 @@ function celebrate(amt,sub,tot){
   }
   return set;
 }
-const bucksURL=(range,qi)=>BUCKS.proxy+"?path="+encodeURIComponent(`/${BUCKS.sheet}/values/${range}`)+(qi?"&qi="+encodeURIComponent(qi):"");
+/* The proxy needs the family PIN. The dashboard saves it on the device under this key, and both sites share browser storage. */
+const familyPin=()=>{try{return localStorage.getItem("familyPin")||""}catch(e){return""}};
+const bucksURL=(range,qi)=>BUCKS.proxy+"?path="+encodeURIComponent(`/${BUCKS.sheet}/values/${range}`)+"&pin="+encodeURIComponent(familyPin())+(qi?"&qi="+encodeURIComponent(qi):"");
 async function bucksFetch(range,qi,method,values){
   const r=await fetch(bucksURL(range,qi),method?{method,headers:{"Content-Type":"application/json"},body:JSON.stringify({values})}:{});
-  if(!r.ok)throw new Error(r.status+" "+await r.text());return r.json();
+  if(!r.ok)throw Object.assign(new Error(r.status+" "+await r.text()),{status:r.status});return r.json();
 }
-async function creditBucks(good,total){
+async function creditBucks(good,total,what=`${mode} · ${pos} · ${good}/${total} good`){
   const el=$("#bucks"),today=new Date().toDateString();
   let d;try{d=JSON.parse(localStorage.getItem("rBucksDay")||"{}")}catch(e){d={}}if(d.day!==today)d={day:today,total:0};
   const earned=Math.min(BUCKS.perRound,Math.max(0,BUCKS.dailyMax-d.total));
@@ -209,20 +212,29 @@ async function creditBucks(good,total){
   if(!earned){el.textContent=`🚀 ${BUCKS.kid} hit today's Space Bucks max. Practice still counts!`;celebrate("Round done!",`You already earned today's ${BUCKS.dailyMax} Space Bucks. Awesome practice, ${BUCKS.kid}!`);return}
   el.textContent=`🚀 Sending ${earned} Space Bucks to ${BUCKS.kid}…`;
   const party=celebrate(`+${earned} Space Bucks!`,`Sending them to your total, ${BUCKS.kid}…`);
+  let sent=false;
   try{
     const rows=(await bucksFetch("Kids")).values||[],h=rows[0]||[],ni=h.indexOf("Name"),bi=h.indexOf("Total Bucks");
     const i=rows.findIndex((r,j)=>j>0&&String(r[ni]||"").trim().toLowerCase()===BUCKS.kid.toLowerCase());
     if(i<1||bi<0)throw new Error(`${BUCKS.kid} not found in the Kids tab`);
     let c="",n=bi+1;while(n>0){n--;c=String.fromCharCode(65+n%26)+c;n=Math.floor(n/26)}
     const newTotal=(parseInt(rows[i][bi])||0)+earned;
-    await bucksFetch(`Kids!${c}${i+1}`,"valueInputOption=RAW","PUT",[[newTotal]]);
-    const ts=new Date().toLocaleString("en-US",{month:"short",day:"numeric",year:"numeric",hour:"numeric",minute:"2-digit",hour12:true});
-    await bucksFetch("Log!A1:append","valueInputOption=USER_ENTERED&insertDataOption=INSERT_ROWS","POST",[[ts,BUCKS.kid,"R Practice",`${mode} · ${pos} · ${good}/${total} good`,earned]]);
+    sent=true;await bucksFetch(`Kids!${c}${i+1}`,"valueInputOption=RAW","PUT",[[newTotal]]);
     d.total+=earned;localStorage.setItem("rBucksDay",JSON.stringify(d));
+    const ts=new Date().toLocaleString("en-US",{month:"short",day:"numeric",year:"numeric",hour:"numeric",minute:"2-digit",hour12:true});
+    /* The bucks are in the total by now, so a missing Log row must not look like a failed credit. */
+    await bucksFetch("Log!A1:append","valueInputOption=USER_ENTERED&insertDataOption=INSERT_ROWS","POST",[[ts,BUCKS.kid,"R Practice",what,earned]]).catch(e=>console.error("Space Bucks log row failed:",e));
     el.textContent=`🚀 +${earned} Space Bucks for ${BUCKS.kid}!`;
     party(`+${earned} Space Bucks!`,`${earned} Space Bucks have been added to your total, ${BUCKS.kid}!`,`New total: ${newTotal} ⭐`);
-  }catch(e){console.error("Space Bucks sync failed:",e);el.textContent="⚠️ Couldn't reach the Space Bucks sheet, so nothing was credited this round.";
-    party("Round done!","Great practice! The Space Bucks didn't send, so ask a grown-up to add them.")}
+  }catch(e){console.error("Space Bucks sync failed:",e);
+    /* No answer to the write means it may have gone through, so don't offer a retry that could credit twice. */
+    if(sent&&!e.status){el.textContent="⚠️ Not sure the Space Bucks arrived. A grown-up can check the total on the dashboard.";
+      party("Round done!","Great practice! Ask a grown-up to check that your Space Bucks arrived.");return}
+    const locked=e.status===401;
+    el.textContent=locked?"🔒 This device needs the family PIN before it can send Space Bucks. ":"⚠️ Couldn't reach the Space Bucks sheet, so nothing was credited this round. ";
+    if(locked){const a=document.createElement("a");a.href=BUCKS.unlock;a.target="_blank";a.rel="noopener";a.style.color="inherit";a.textContent="Enter it on the dashboard";el.append(a,", then come back here. ")}
+    const b=document.createElement("button");b.className="chip";b.textContent="🚀 Send them again";b.onclick=()=>creditBucks(good,total,what);el.append(b);
+    party("Round done!",locked?"Great practice! Ask a grown-up to enter the family PIN so your Space Bucks can be sent.":"Great practice! The Space Bucks didn't send. Ask a grown-up to try again.")}
 }
 function renderBook(){const b=JSON.parse(localStorage.getItem("rBook")||"[]");$("#book").innerHTML=b.length?b.join(""):'<span class="note">Finish a round to get your first sticker.</span>'}
 const day=d=>{const x=new Date(d);return x.getFullYear()+"-"+(x.getMonth()+1)+"-"+x.getDate()};
